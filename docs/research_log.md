@@ -42,3 +42,15 @@ recorded in `docs/data.md`.
 **Outcome.** Pending: the notebook has to be run in Colab, plus a one-time manual step (adding the Drive shortcuts).
 
 **Paper section.** Datasets (sources, licences, sizes).
+
+## 2026-12-09: TrueFake access checked; download notebook revised
+
+**What.** Read TrueFake's official README. The dataset is 13 single-file Drive downloads (10 per-generator/real
+partitions + Facebook/Telegram/Twitter shared sets), not folders, so the notebook now downloads them automatically
+with `gdown` (with a fallback via Drive shortcut if Google's download quota blocks a file). GenImage remains the only
+manual step (a Drive shortcut).
+
+**Finding.** TrueFake's authors publish their pretrained detector (`best.pt`), so it can be an additional baseline
+evaluated per hop.
+
+**Paper section.** Datasets; Baselines.

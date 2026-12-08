@@ -40,7 +40,9 @@ Goal: a detector that stays accurate, with few false alarms on real photos, as t
     so it gives one aggregate number, not per-hop curves.
   - Code: https://github.com/ChunXiaostudy/RRDataset
 - TrueFake (Google Drive, CC BY 4.0, no form): https://github.com/MMLab-unitn/TrueFake-IJCNN25
-  - Separate Drive links per generator and per social network (Facebook, Telegram, Twitter).
+  - Published as 13 single Drive files (IDs in notebooks/00_setup_drive.ipynb): 10 partitions (FLUX.1, SD 1.5/2/3/XL,
+    StyleGAN 1/2/3, real FFHQ, real FORLAB) + 3 shared sets (Facebook, Telegram, Twitter). Downloaded in full.
+  - Authors' pretrained detector weights (`best.pt`) are public too (README) -> usable as an extra baseline.
 - ForwardChain (ours): 300 images (150 real / 150 fake) forwarded between our own phones; every hop saved.
   100 images calibrate the simulator, 200 test only (never used for training). Chains: WhatsApp-only (5 hops), mixed platforms, with screenshots.
 

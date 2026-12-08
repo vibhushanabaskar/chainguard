@@ -19,3 +19,13 @@ Feeds the paper's Datasets section.
 - `RRDataset_original_train_val.tar.gz`: 2,163,176,547 bytes, md5 `2f4498c3690d8f4c7a30d2e41dd34500`
 - `RRDataset_test.tar.gz`: 20,117,869,400 bytes, md5 `13c3ff3d61986170cc0c8cf76a35cd4b`
 - Download method: `notebooks/00_setup_drive.ipynb`, MD5 verified before copying to Drive.
+
+### TrueFake
+- Official README (checked 2026-12-09): 13 single-file Google Drive downloads, not folders.
+  - Partitions: FLUX.1, StableDiffusion 1.5 / 2 / 3 / XL, StyleGAN / 2 / 3, FFHQ (real), FORLAB (real).
+  - Shared: Facebook, Telegram, Twitter.
+- Authors' pretrained detector weights (`best.pt`) are also public. This corrects the earlier planning note that said they weren't.
+- Download method: `gdown` by file ID inside the notebook; size and MD5 of each file recorded in `raw/truefake/_downloaded.json`.
+
+### GenImage
+- Shared Drive folder; added as a shortcut in `MyDrive/chainguard/raw/`, then copied with `rsync` into `raw/genimage`.
