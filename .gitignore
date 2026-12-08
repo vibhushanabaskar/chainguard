@@ -1,0 +1,34 @@
+# data / artefacts never go in git (they live in Google Drive)
+local_data/
+data/
+checkpoints/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.tar
+*.tar.gz
+*.zip
+wandb/
+runs/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+.ipynb_checkpoints/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# local Claude settings
+.claude/settings.local.json
+
+# shell crash dumps
+*.stackdump
