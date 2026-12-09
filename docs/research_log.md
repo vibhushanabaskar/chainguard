@@ -54,3 +54,20 @@ manual step (a Drive shortcut).
 evaluated per hop.
 
 **Paper section.** Datasets; Baselines.
+
+## 2026-12-09: ForwardChain toolkit (Phase 2 start)
+
+**What.**
+- `docs/forwardchain_protocol.md`: how the real sharing-chain dataset is collected (image composition, 4 chain types,
+  app settings, safe transfer to Drive, `chain.yaml` metadata per chain).
+- `chainguard/datasets/forwardchain.py` + `scripts/match_received.py`: match renamed received files to their originals by content (D5).
+- `chainguard/simulator/measure.py` + `scripts/measure_platform.py`: measure what each hop did (size, JPEG quality,
+  quantization tables, subsampling, unchanged-file detection) (D7).
+
+**Why.** ForwardChain is the dataset that makes the paper unique, and its measurements calibrate the simulator.
+
+**Tests.** 13 unit tests pass (quality estimation q = 50/75/85/95 exact; subsampling; matching 30/30 with and without
+screenshot bars). End-to-end smoke test on a fake 2-hop chain recovered the exact settings (1280 px, q70, 4:2:0).
+Bug found and fixed during testing: border trimming has to alternate rows and columns, or screenshot side bars survive.
+
+**Paper section.** Datasets (ForwardChain construction); Method (simulator calibration).
