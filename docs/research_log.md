@@ -133,3 +133,15 @@ the paper's framing: per-hop decay is driven by resizing and screenshots, not by
 looked *better*; it now compares every hop at the original's resolution. (2) Screenshot bars with icons were not trimmed (D10).
 
 **Paper section.** Method (simulator); Analysis (plateau vs screenshot decay), once confirmed on real data.
+
+## 2026-12-10: Sampling from the archives and ForwardChain selection
+
+**What.** `scripts/sample_from_tars.py` (streaming reservoir sampler for `.tar.gz`, plus a `--peek` structure check),
+`scripts/select_forwardchain.py` + `configs/forwardchain.yaml` (final 300 originals, split, chain membership, phone
+folders, `chain.yaml` templates), and `notebooks/01_sample_data.ipynb` (peek, candidate pool + contact sheets,
+selection, ~1 GB dev sample for the laptop, first drift check on real images). Source changes and sampling bias: D11.
+
+**Tests.** 25 pass (2 new: reservoir sampling with filter and seed reproducibility; full selection: 300 ids, 150/150,
+100/200 split stratified, chain sizes 300/100/60/60 each half real, byte-identical originals).
+
+**Paper section.** Datasets (ForwardChain composition and sampling).

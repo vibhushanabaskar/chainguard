@@ -10,18 +10,25 @@ The paper's dataset section is written from this file and from the `chain.yaml` 
 
 | Group | Count | Source |
 |-------|-------|--------|
-| Real, dataset photos | 100 | GenImage `nature/` (ImageNet), TrueFake FORLAB/FFHQ, RRDataset `original/real_images` |
+| Real, dataset photos | 100 | TrueFake FORLAB (50), RRDataset original real (50) |
 | Real, our own camera photos | 50 | Taken with our phones, full resolution |
-| Fake, older generators | 75 | GenImage: SD V1.4, Midjourney, ADM |
-| Fake, newer generators | 75 | TrueFake: FLUX.1, SDXL, SD3 |
+| Fake, older generators | 75 | TrueFake: SD 1.5, SD 2, StyleGAN2 (25 each) |
+| Fake, newer generators | 75 | TrueFake: FLUX.1, SDXL, SD3 (25 each) |
 
-- The 250 dataset images are picked at random by `scripts/select_forwardchain.py` (to be written next; it runs in
-  Colab after the downloads). It writes `originals/fc_0001.png … fc_0300.png` and `manifest.csv`, with the
-  calibration/test split stratified by label and source.
+(Composition in `configs/forwardchain.yaml`; reasons for the sources in decision D11.)
+
+- `notebooks/01_sample_data.ipynb` samples a candidate pool (2x each quota) from the archives and makes contact sheets
+  for a visual check; rejected images go in `forwardchain/pool/rejects.txt`.
+- `scripts/select_forwardchain.py` then picks the final 250 dataset images + the 50 own photos, writes
+  `originals/fc_0001… fc_0300` (byte copies, never re-encoded), `manifest.csv` (label, source, size, split, chain
+  membership), `to_phone/<chain>/` (exactly the images to forward in each chain) and a `chain.yaml` per chain.
+  Dataset images get shuffled ids fc_0001–fc_0250; own photos are fc_0251–fc_0300. Split: 100 calibration / 200 test,
+  stratified by group. Each smaller chain is half real, half fake, stratified by group.
 - **Our own photos must be publishable.** No people or faces, no documents, number plates, screens with personal
   info, or recognisable home locations. Scenes, objects, buildings, nature and food are fine. Copy them to `originals/`
   as `fc_0251.jpg … fc_0300.jpg`; the script adds them to the manifest.
-- All 300 originals are copied to each phone's gallery before starting.
+- Put the 50 own photos in `MyDrive/chainguard/forwardchain/own_photos/` (Drive app upload, not Google Photos).
+- Copy `to_phone/<chain>/` to phone A's gallery before starting each chain.
 
 ## 2. Before you start (once per phone)
 

@@ -15,6 +15,7 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D8 | 2026-12-10 | Proceed without waiting for the full GenImage copy | Experimental setup (training data) |
 | D9 | 2026-12-10 | Chain simulator design | Method (simulator) |
 | D10 | 2026-12-10 | Picture-region detection for screenshots (largest non-flat block) | Datasets / Method |
+| D11 | 2026-12-10 | ForwardChain sources and archive sampling | Datasets (ForwardChain) |
 
 ---
 
@@ -96,3 +97,17 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 - **Validation.** Exact picture box (0 px error) for 3 aspect ratios x 3 devices; 20/20 simulator screenshots matched with
   none flagged. tol = 2 was too strict (failed a test); 3 and 4 both pass; 4 leaves margin for JPEG noise in the black bars
   after a screenshot is forwarded again.
+
+### D11: ForwardChain image sources and how they are sampled
+- **Sources changed from the plan (D6).** Older-generator fakes come from TrueFake SD 1.5 / SD 2 / StyleGAN2 instead of
+  GenImage, because GenImage ships as multi-part split zips that can't be read partially (and its copy was incomplete, D8).
+  FFHQ real images are excluded: they are photos of real people's faces, which we would be passing through messaging apps
+  and later publishing. Real dataset photos: TrueFake FORLAB + RRDataset original real.
+- **Sampling.** `.tar.gz` archives can only be read sequentially, so each source is reservoir-sampled uniformly from its
+  first 20 x n images (seed 0) instead of the whole archive. Bias: only the beginning of each archive is represented.
+  Acceptable for ForwardChain (it needs varied, valid images, not a census); stated in the paper.
+- **Quality control.** Pool = 2 x quota; contact sheets are checked by eye and unsuitable images (text, watermarks,
+  personal content) are excluded via `rejects.txt` before the final random pick.
+- **Byte-exact originals.** Hop 0 files are byte copies of the archive members (format kept: real photos are mostly JPEG,
+  generated images often PNG). After hop 1 every image is a platform JPEG, so the known real-JPEG / fake-PNG format bias
+  only affects hop 0, and we report hop-0 numbers with that caveat.

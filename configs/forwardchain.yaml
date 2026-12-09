@@ -1,0 +1,14 @@
+# ForwardChain composition (docs/forwardchain_protocol.md, decision D6/D11).
+# Tags refer to the pools sampled by scripts/sample_from_tars.py (notebook 01).
+seed: 0
+groups:
+  real_dataset: {label: real, tags: {truefake_forlab: 50, rrdataset_real: 50}}
+  fake_old:     {label: fake, tags: {truefake_sd15: 25, truefake_sd2: 25, truefake_stylegan2: 25}}
+  fake_new:     {label: fake, tags: {truefake_flux1: 25, truefake_sdxl: 25, truefake_sd3: 25}}
+  real_own:     {label: real, own: 50}      # our camera photos, ids fc_0251..fc_0300
+calibration_fraction: 0.3334                # -> 100 calibration / 200 test, stratified by group
+chains:                                     # n images per chain, half real / half fake, stratified by group
+  wa_resend: all
+  mixed: 100
+  wa_forward: 60
+  screenshot: 60
