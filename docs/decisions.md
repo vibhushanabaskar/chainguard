@@ -12,6 +12,7 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D5 | 2026-12-09 | Match received files to originals by content, not by name | Datasets (ForwardChain construction) |
 | D6 | 2026-12-09 | ForwardChain composition and four chain types | Datasets (ForwardChain) |
 | D7 | 2026-12-09 | Platform quality measured by fitting IJG quantization tables | Method (calibrated simulator) |
+| D8 | 2026-12-10 | Proceed without waiting for the full GenImage copy | Experimental setup (training data) |
 
 ---
 
@@ -61,3 +62,13 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
   (fit error > 0), the simulator reuses the measured tables directly instead of a quality number.
 - **Validation.** Unit tests recover q in {50, 75, 85, 95} exactly (fit error 0) and the subsampling (4:4:4 / 4:2:0);
   a fake 2-hop chain (resize to 1280 px, q70, 4:2:0) was recovered exactly.
+
+### D8: Proceeding without the full GenImage copy
+- **Context.** Drive's daily copy limit stopped the GenImage copy at 30/208 files; finishing needs 1-2 more days.
+  Simulator, ForwardChain selection and baseline per-hop evaluation don't need GenImage.
+- **Choice.** (1) Main training set stays GenImage SD V1.4, the standard protocol, which keeps our numbers comparable with the literature.
+  It is read directly through the Drive shortcut into Colab local disk; reads aren't limited by the daily copy limit.
+  Only our much smaller training shards are written to our Drive. The full copy keeps running in the background over the next days.
+  (2) Fallback if reads of the authors' files get blocked: train on TrueFake pre-social sets (as TrueFake's own paper does)
+  and test on held-out generators, the TrueFake shared sets and RRDataset.
+- **Reason.** No schedule slip; the fallback is a recognised protocol.
