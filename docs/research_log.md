@@ -98,3 +98,11 @@ temporarily rate-limited by Google Drive.
 **Storage.** ~716 GB used by datasets now; ~1.37 TB once GenImage is copied, leaving ~600 GB of 2 TB for shards/checkpoints.
 
 **Paper section.** Datasets (sizes, partitions).
+
+## 2026-12-10: GenImage copy: Drive daily limit
+
+**Outcome.** The server-side copy got 30 of 208 GenImage files in; 177 were refused with `userRateLimitExceeded`.
+This is most likely Drive's ~750 GB/day per-user upload/copy limit, already mostly used by the TrueFake copies.
+**Action.** Added exponential backoff and a clean stop after 3 consecutive limit errors; re-run after ~24 h.
+Storage is not a constraint (5.5 TB account, 0.86 TB used).
+**Paper section.** None (infrastructure).

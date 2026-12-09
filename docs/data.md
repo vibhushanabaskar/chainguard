@@ -5,7 +5,7 @@ Feeds the paper's Datasets section.
 
 | Dataset | Role | Source | Licence | Location (Drive) | Status |
 |---------|------|--------|---------|------------------|--------|
-| GenImage | Training (SD V1.4) + cross-generator test | github.com/GenImage-Dataset/GenImage (Google Drive) | Non-commercial research | `chainguard/raw/genimage` | copy pending (208 files, 656.4 GB at source) |
+| GenImage | Training (SD V1.4) + cross-generator test | github.com/GenImage-Dataset/GenImage (Google Drive) | Non-commercial research | `chainguard/raw/genimage` | in progress: 30 / 208 files copied (2026-12-10); rest blocked by Drive daily copy limit |
 | RRDataset | External test: real multi-share (`transfer/`) | zenodo.org/records/14963880 | CC BY 4.0 | `chainguard/raw/rrdataset` | done 2026-12-10, 2 files, 22.28 GB, MD5 OK |
 | TrueFake | External test: single share per platform | github.com/MMLab-unitn/TrueFake-IJCNN25 (Google Drive) | CC BY 4.0 | `chainguard/raw/truefake` | done 2026-12-10, 14 files, 694.45 GB, MD5 OK |
 | ForwardChain (ours) | Simulator calibration (100) + test (200) | Our phones | Ours | `chainguard/forwardchain` | not collected |
@@ -53,3 +53,9 @@ Feeds the paper's Datasets section.
   so whole generators have to be copied even if only val/ is used. 208 files, 656.4 GB at source.
 - First attempt (shortcut + rsync) copied nothing: in Colab the shortcut and our folder had the same name, and the
   shortcut won. Replaced with a recursive server-side Drive API copy (MD5 checked) in the notebook.
+
+- 2026-12-10 server-side copy run: 30 / 208 files in Drive, 177 refused with `403 userRateLimitExceeded`.
+  Together with the ~610 GB of TrueFake copied in the previous ~24 h, this matches Google Drive's per-user daily
+  upload/copy limit (~750 GB/day). The remaining ~550 GB needs about one more day. The cell now backs off on
+  short-term limits and stops cleanly after 3 consecutive limit errors instead of trying every file.
+- Account storage reported by the Drive API: 5.50 TB limit, 0.86 TB used at the start of the run.
