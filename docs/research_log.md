@@ -145,3 +145,13 @@ selection, ~1 GB dev sample for the laptop, first drift check on real images). S
 100/200 split stratified, chain sizes 300/100/60/60 each half real, byte-identical originals).
 
 **Paper section.** Datasets (ForwardChain composition and sampling).
+
+## 2026-12-10: Drive daily upload limit also blocks normal uploads
+
+**What happened.** Uploading our own photos to Drive failed. Most likely cause: Drive's ~750 GB/day per-account limit
+(uploads + copies) was used up by the dataset copies, so all writes to Drive fail until it resets (~24 h).
+**Change.** `notebooks/01_sample_data.ipynb` now writes to Colab local disk (`/content/cg_out`) and copies to Drive only in
+its last cell (re-runnable). Own photos can be uploaded straight into the Colab session, and the phone folders are
+offered as a `to_phone.zip` download, so ForwardChain collection isn't blocked.
+**Lesson for the schedule.** Large Drive copies should be scheduled so they don't eat the upload budget on days
+when results need to be saved.
