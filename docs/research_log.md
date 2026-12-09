@@ -71,3 +71,16 @@ screenshot bars). End-to-end smoke test on a fake 2-hop chain recovered the exac
 Bug found and fixed during testing: border trimming has to alternate rows and columns, or screenshot side bars survive.
 
 **Paper section.** Datasets (ForwardChain construction); Method (simulator calibration).
+
+## 2026-12-09: TrueFake download hit Google's per-file quota
+
+**What happened.** The `gdown` download of the TrueFake SD3 partition failed with Google Drive's
+"too many users have downloaded this file recently" quota, and the error stopped the cell (bug: the code expected
+`gdown` to return None rather than raise).
+
+**Fix.** The TrueFake cell now (1) copies each file server-side with the Drive API (`files.copy`, MD5 compared with the
+source), (2) falls back to `gdown`, and (3) records failures and continues, so the cell can be re-run until all 14 files are in.
+Each file's download method is recorded in `raw/truefake/_downloaded.json`.
+
+**Paper section.** None (infrastructure); worth a line in the data-availability note: TrueFake partitions may be
+temporarily rate-limited by Google Drive.
