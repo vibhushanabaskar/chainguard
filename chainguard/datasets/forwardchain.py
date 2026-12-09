@@ -30,21 +30,42 @@ def list_images(folder: str | Path) -> list[Path]:
     return sorted(p for p in Path(folder).iterdir() if p.suffix.lower() in IMG_EXT and p.is_file())
 
 
-def trim_box(a: np.ndarray, tol: float = 6.0, min_keep: float = 0.2, iters: int = 3) -> tuple[int, int, int, int]:
-    """Bounding box (r0, r1, c0, c1) after removing flat bars at the edges (rows/cols with pixel std < tol).
-    Rows and columns are trimmed alternately, because a flat bar along one axis (e.g. a white status bar)
-    makes the bars along the other axis look non-flat until it is removed."""
+def _flat(lines: np.ndarray, tol: float, frac: float) -> np.ndarray:
+    """A line (row or column) is 'flat' if >= frac of its pixels are within tol of its median value.
+    Unlike a std threshold, this still treats a status bar with a few small icons (clock, battery) as a bar."""
+    med = np.median(lines, axis=1, keepdims=True)
+    return (np.abs(lines - med) <= tol).mean(axis=1) >= frac
+
+
+def _main_run(nonflat: np.ndarray, merge_gap: int) -> tuple[int, int] | None:
+    """Largest block of non-flat lines; blocks separated by gaps <= merge_gap are joined first
+    (so a flat band inside the picture doesn't split it)."""
+    idx = np.where(nonflat)[0]
+    if len(idx) == 0:
+        return None
+    runs, start, prev = [], idx[0], idx[0]
+    for i in idx[1:]:
+        if i - prev - 1 > merge_gap:
+            runs.append((start, prev + 1)); start = i
+        prev = i
+    runs.append((start, prev + 1))
+    return max(runs, key=lambda r: r[1] - r[0])
+
+
+def trim_box(a: np.ndarray, tol: float = 4.0, frac: float = 0.85, min_keep: float = 0.2, iters: int = 3,
+             merge_gap: float = 0.01) -> tuple[int, int, int, int]:
+    """Bounding box (r0, r1, c0, c1) of the picture inside a frame: the largest block of non-flat rows,
+    then columns, alternately (see _flat, _main_run). Removes letterboxing and phone status/nav bars,
+    including bars with icons, because those form a separate, smaller block than the picture."""
     h, w = a.shape
     r0, r1, c0, c1 = 0, h, 0, w
     for _ in range(iters):
-        sub = a[r0:r1, c0:c1]
-        rows = np.where(sub.std(axis=1) > tol)[0]
-        if len(rows) >= min_keep * h:
-            r0, r1 = r0 + rows[0], r0 + rows[-1] + 1
-        sub = a[r0:r1, c0:c1]
-        cols = np.where(sub.std(axis=0) > tol)[0]
-        if len(cols) >= min_keep * w:
-            c0, c1 = c0 + cols[0], c0 + cols[-1] + 1
+        run = _main_run(~_flat(a[r0:r1, c0:c1], tol, frac), int(merge_gap * h))
+        if run and run[1] - run[0] >= min_keep * h:
+            r0, r1 = r0 + run[0], r0 + run[1]
+        run = _main_run(~_flat(a[r0:r1, c0:c1].T, tol, frac), int(merge_gap * w))
+        if run and run[1] - run[0] >= min_keep * w:
+            c0, c1 = c0 + run[0], c0 + run[1]
     return r0, r1, c0, c1
 
 

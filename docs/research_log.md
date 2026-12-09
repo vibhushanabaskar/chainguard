@@ -106,3 +106,30 @@ This is most likely Drive's ~750 GB/day per-user upload/copy limit, already most
 **Action.** Added exponential backoff and a clean stop after 3 consecutive limit errors; re-run after ~24 h.
 Storage is not a constraint (5.5 TB account, 0.86 TB used).
 **Paper section.** None (infrastructure).
+
+## 2026-12-10: Chain simulator built (Phase 2)
+
+**What.** `chainguard/simulator/{profiles,ops,chain}.py`: platform re-encode, screenshot and crop ops; random chains for
+training (`sample_chain`) and fixed named chains for evaluation (`apply_chain`); placeholder platform profiles in
+`configs/platforms/`. `scripts/demo_chain.py`: runs 10-hop chains and reports PSNR per hop + example strips.
+Design in D9; screenshot picture-region detection in D10 (also used by the ForwardChain matcher).
+
+**Tests.** 23 unit tests pass (9 new for the simulator, 1 new matching test with simulator screenshots).
+
+**First indication (synthetic images, PLACEHOLDER profiles; not paper results).** PSNR vs original, measured at the
+original resolution:
+
+| hop | WhatsApp-only | mixed WA/IG/TG | WA + screenshot alternating |
+|-----|---------------|----------------|-----------------------------|
+| 1   | 28.27 | 28.27 | 28.27 |
+| 5   | 28.20 | 28.08 | 25.19 |
+| 10  | 28.18 | 27.99 | 23.87 |
+
+Re-encoding at the same settings barely changes the image after hop 1 (the plateau risk), while screenshot hops keep
+removing information (each one shrinks the picture inside a new screen). If the real measurements confirm this, it supports
+the paper's framing: per-hop decay is driven by resizing and screenshots, not by repeated JPEG alone.
+
+**Bugs found and fixed while building.** (1) Drift metric compared hops at different resolutions, so smaller images
+looked *better*; it now compares every hop at the original's resolution. (2) Screenshot bars with icons were not trimmed (D10).
+
+**Paper section.** Method (simulator); Analysis (plateau vs screenshot decay), once confirmed on real data.

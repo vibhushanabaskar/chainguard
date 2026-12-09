@@ -1,0 +1,11 @@
+# PLACEHOLDER until measured from ForwardChain (Telegram 'send as photo').
+name: telegram
+max_side: 1280
+quality: 87
+quality_jitter: 3
+subsampling: "4:2:0"
+qtables: null
+resample: bilinear
+strip_metadata: true
+source: placeholder
+notes: "Compressed photo send. Starting guess, to be replaced by measurements."

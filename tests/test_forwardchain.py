@@ -56,3 +56,24 @@ def test_matching_renamed_shuffled(tmp_path, screenshot):
     assert len(res) == n
     assert all(truth[r["received_file"]] == r["image_id"] for r in res)
     assert sum(r["needs_check"] for r in res) == 0
+
+
+def test_matching_simulator_screenshots(tmp_path):
+    """Screenshots from the simulator (status bar with icons, letterboxing, rescale) must match their originals."""
+    from chainguard.simulator.ops import screenshot
+    from chainguard.simulator.profiles import DEFAULT_DEVICES
+    orig_dir, hop_dir = tmp_path / "originals", tmp_path / "hop1"
+    orig_dir.mkdir(); hop_dir.mkdir()
+    rng = np.random.default_rng(0)
+    n = 20
+    for i in range(n):
+        size = (900, 1200) if i % 2 else (1200, 900)   # portrait and landscape
+        smooth_image(i, size).save(orig_dir / f"fc_{i:04d}.png")
+    truth = {}
+    for k, i in enumerate(random.Random(1).sample(range(n), n)):
+        dev = DEFAULT_DEVICES[k % len(DEFAULT_DEVICES)]
+        shot, _ = screenshot(Image.open(orig_dir / f"fc_{i:04d}.png"), dev, rng)
+        name = f"Screenshot_{k:03d}.png"; shot.save(hop_dir / name); truth[name] = f"fc_{i:04d}"
+    res = match(list_images(orig_dir), list_images(hop_dir))
+    assert all(truth[r["received_file"]] == r["image_id"] for r in res)
+    assert sum(r["needs_check"] for r in res) == 0, [r for r in res if r["needs_check"]]

@@ -1,0 +1,11 @@
+# PLACEHOLDER until measured from ForwardChain (Instagram DM photos).
+name: instagram
+max_side: 1080
+quality: 80
+quality_jitter: 3
+subsampling: "4:2:0"
+qtables: null
+resample: bilinear
+strip_metadata: true
+source: placeholder
+notes: "Direct-message photo. Starting guess, to be replaced by measurements."

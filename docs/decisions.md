@@ -13,6 +13,8 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D6 | 2026-12-09 | ForwardChain composition and four chain types | Datasets (ForwardChain) |
 | D7 | 2026-12-09 | Platform quality measured by fitting IJG quantization tables | Method (calibrated simulator) |
 | D8 | 2026-12-10 | Proceed without waiting for the full GenImage copy | Experimental setup (training data) |
+| D9 | 2026-12-10 | Chain simulator design | Method (simulator) |
+| D10 | 2026-12-10 | Picture-region detection for screenshots (largest non-flat block) | Datasets / Method |
 
 ---
 
@@ -72,3 +74,25 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
   (2) Fallback if reads of the authors' files get blocked: train on TrueFake pre-social sets (as TrueFake's own paper does)
   and test on held-out generators, the TrueFake shared sets and RRDataset.
 - **Reason.** No schedule slip; the fallback is a recognised protocol.
+
+### D9: Chain simulator design
+- **Ops.** (1) Platform re-encode: resize so the longest side is at most `max_side` (never upscale), JPEG with the platform's
+  quality (+- measured jitter) or its measured quantization tables, chroma subsampling as measured, metadata stripped.
+  (2) Screenshot: the image is fitted into a phone screen's content area (bilinear or bicubic, random), centred on the
+  viewer's black background, with status and navigation bars (flat colour + small icons); saved as PNG (lossless), so the
+  damage is rescaling + framing. Three device profiles: 1080x2400, 720x1600, 1170x2532. (3) Light crop: keep 80-98% of each side, no re-encode.
+- **Sampling.** Hop count k ~ U{0..10}; first hop is always a platform upload (an image enters a chain by being sent);
+  later hops: platform 0.7 (platform uniform), screenshot 0.2, crop 0.1. Labels per copy: k and screenshot-so-far.
+- **Profiles.** `configs/platforms/*.yaml`, flagged `source: placeholder` until replaced by ForwardChain measurements
+  (`source: measured`). Every run records the profile sources. Placeholder values must not be reported in the paper.
+- **Checks (tests).** Resize/quality/subsampling reproduced exactly; measured-table profiles reproduce the tables
+  exactly; screenshot geometry; crop bounds; label sequence; determinism given a seed; sampled op frequencies within 3% of config.
+
+### D10: Finding the picture inside a screenshot
+- **Problem.** Status bars contain icons, so they aren't uniformly flat; the first rule (trim edge rows with low std)
+  left bars in, which also weakens matching of real screenshot hops.
+- **Choice.** A row/column is flat if >= 85% of its pixels lie within +-4 grey levels of its median. The picture is the
+  largest block of non-flat rows (blocks separated by gaps <= 1% are merged), then the same for columns, alternating 3 times.
+- **Validation.** Exact picture box (0 px error) for 3 aspect ratios x 3 devices; 20/20 simulator screenshots matched with
+  none flagged. tol = 2 was too strict (failed a test); 3 and 4 both pass; 4 leaves margin for JPEG noise in the black bars
+  after a screenshot is forwarded again.

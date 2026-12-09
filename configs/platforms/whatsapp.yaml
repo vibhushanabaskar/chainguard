@@ -1,0 +1,11 @@
+# PLACEHOLDER until measured from ForwardChain (scripts/measure_platform.py). Do not report these values in the paper.
+name: whatsapp
+max_side: 1600
+quality: 75
+quality_jitter: 3
+subsampling: "4:2:0"
+qtables: null
+resample: bilinear
+strip_metadata: true
+source: placeholder
+notes: "Standard-quality upload. Values are a starting guess, to be replaced by measurements."
