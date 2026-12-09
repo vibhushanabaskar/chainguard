@@ -5,9 +5,9 @@ Feeds the paper's Datasets section.
 
 | Dataset | Role | Source | Licence | Location (Drive) | Status |
 |---------|------|--------|---------|------------------|--------|
-| GenImage | Training (SD V1.4) + cross-generator test | github.com/GenImage-Dataset/GenImage (Google Drive) | Non-commercial research | `chainguard/raw/genimage` | not downloaded |
-| RRDataset | External test: real multi-share (`transfer/`) | zenodo.org/records/14963880 | CC BY 4.0 | `chainguard/raw/rrdataset` | not downloaded |
-| TrueFake | External test: single share per platform | github.com/MMLab-unitn/TrueFake-IJCNN25 (Google Drive) | CC BY 4.0 | `chainguard/raw/truefake` | not downloaded |
+| GenImage | Training (SD V1.4) + cross-generator test | github.com/GenImage-Dataset/GenImage (Google Drive) | Non-commercial research | `chainguard/raw/genimage` | copy pending (208 files, 656.4 GB at source) |
+| RRDataset | External test: real multi-share (`transfer/`) | zenodo.org/records/14963880 | CC BY 4.0 | `chainguard/raw/rrdataset` | done 2026-12-10, 2 files, 22.28 GB, MD5 OK |
+| TrueFake | External test: single share per platform | github.com/MMLab-unitn/TrueFake-IJCNN25 (Google Drive) | CC BY 4.0 | `chainguard/raw/truefake` | done 2026-12-10, 14 files, 694.45 GB, MD5 OK |
 | ForwardChain (ours) | Simulator calibration (100) + test (200) | Our phones | Ours | `chainguard/forwardchain` | not collected |
 
 ## Download notes
@@ -27,5 +27,29 @@ Feeds the paper's Datasets section.
 - Authors' pretrained detector weights (`best.pt`) are also public. This corrects the earlier planning note that said they weren't.
 - Download method: `gdown` by file ID inside the notebook; size and MD5 of each file recorded in `raw/truefake/_downloaded.json`.
 
+- Files in Drive (2026-12-10):
+
+  | Partition | File | Size (GB) |
+  |-----------|------|-----------|
+  | Shared: Facebook | Facebook.tar.gz | 4.21 |
+  | Shared: Telegram | Telegram.tar.gz | 6.52 |
+  | Shared: Twitter | Twitter.tar.gz | 15.24 |
+  | Fake: FLUX.1 | PreSocial_Fake_FLUX.1.tar.gz | 53.06 |
+  | Fake: SD 1.5 | PreSocial_Fake_StableDiffusion1.5.tar.gz | 17.97 |
+  | Fake: SD 2 | PreSocial_Fake_StableDiffusion2.tar.gz | 40.46 |
+  | Fake: SD 3 | PreSocial_Fake_StableDiffusion3.tar.gz | 64.19 |
+  | Fake: SDXL | PreSocial_Fake_StableDiffusionXL.tar.gz | 59.49 |
+  | Fake: StyleGAN | PreSocial_Fake_StyleGAN.tar.gz | 64.09 |
+  | Fake: StyleGAN2 | PreSocial_Fake_StyleGAN2.tar.gz | 53.08 |
+  | Fake: StyleGAN3 | PreSocial_Fake_StyleGAN3.tar.gz | 55.92 |
+  | Real: FFHQ | PreSocial_Real_FFHQ.tar.gz | 95.72 |
+  | Real: FORLAB | PreSocial_Real_FORLAB.tar.gz | 164.50 |
+  | Authors' detector | best.pt | 0.10 |
+- Method per file (gdown or server-side API copy) and MD5s: `raw/truefake/_downloaded.json`.
+- The 3 shared sets are small (26 GB in total) compared with the pre-social partitions (668 GB).
+
 ### GenImage
-- Shared Drive folder; added as a shortcut in `MyDrive/chainguard/raw/`, then copied with `rsync` into `raw/genimage`.
+- Official shared Drive folder: 8 generators, each one multi-part split zip (`.zip` + `.z01..`) holding both train/ and val/,
+  so whole generators have to be copied even if only val/ is used. 208 files, 656.4 GB at source.
+- First attempt (shortcut + rsync) copied nothing: in Colab the shortcut and our folder had the same name, and the
+  shortcut won. Replaced with a recursive server-side Drive API copy (MD5 checked) in the notebook.

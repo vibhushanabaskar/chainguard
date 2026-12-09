@@ -84,3 +84,17 @@ Each file's download method is recorded in `raw/truefake/_downloaded.json`.
 
 **Paper section.** None (infrastructure); worth a line in the data-availability note: TrueFake partitions may be
 temporarily rate-limited by Google Drive.
+
+## 2026-12-10: External datasets: RRDataset and TrueFake complete, GenImage copy redone
+
+**Outcome of `00_setup_drive.ipynb` run (Colab, CPU runtime).**
+- RRDataset: 2 files, 22.28 GB, MD5 verified.
+- TrueFake: all 14 files (13 partitions + authors' `best.pt`), 694.45 GB. Six came through `gdown`; the other eight
+  (including SD3, which had hit the quota) through server-side Drive API copy, with no failures.
+- GenImage: 0 files copied. The shortcut and our destination folder had the same name in Colab's Drive mount, so
+  `rsync` copied the empty folder onto the shortcut. No data lost. Fix: recursive server-side API copy from the
+  official folder ID (208 files, 656.4 GB), MD5-checked and resumable; the stale shortcut is moved to the bin afterwards.
+
+**Storage.** ~716 GB used by datasets now; ~1.37 TB once GenImage is copied, leaving ~600 GB of 2 TB for shards/checkpoints.
+
+**Paper section.** Datasets (sizes, partitions).
