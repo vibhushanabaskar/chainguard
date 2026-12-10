@@ -155,3 +155,11 @@ its last cell (re-runnable). Own photos can be uploaded straight into the Colab 
 offered as a `to_phone.zip` download, so ForwardChain collection isn't blocked.
 **Lesson for the schedule.** Large Drive copies should be scheduled so they don't eat the upload budget on days
 when results need to be saved.
+
+## 2026-12-10: Literature survey: top-20 list
+
+**What.** Selected 20 papers for the guide update, restricted to Scopus-indexed / renowned venues (venues verified by
+search; REM via Crossref). List, relevance notes and excluded preprints in `docs/literature.md`.
+**Finding.** REM/RealChain (ECCV 2026) and GlobalForge (preprint) already study generic degradation chains, so our
+novelty wording must shift to real, measured sharing chains + calibrated simulator + screenshots + hop head.
+**Paper section.** Related Work; Introduction (positioning).

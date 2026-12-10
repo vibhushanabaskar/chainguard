@@ -32,3 +32,6 @@ Thumbs.db
 
 # shell crash dumps
 *.stackdump
+
+# downloaded papers (copyrighted)
+literature/
