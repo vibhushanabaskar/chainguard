@@ -122,3 +122,17 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
   (ignores order), regression (no distribution for FiLM). Ref: Cao et al., Pattern Recognit. Lett. 2020.
 - FiLM input uses the *predicted* hop distribution in training and test (no teacher forcing), so train and test match.
   Can be revisited if training is unstable (then: ground truth for the first epoch).
+
+## D13 (2026-12-10): Use a paired TrueFake subset (~120 GB) instead of all 694 GB
+- **Choice.** Keep the 3 shared archives as they are (26 GB, 180k images) and extract only the 60k pre-share originals
+  they were made from (~95 GB) into `shards/truefake_paired/`. Full archives stay in `raw/truefake/` untouched.
+- **Why.** TrueFake shared 60k of its pre-share images (5,000 per generator) once on each platform (paper Sec. III-D).
+  Pairs give the same image at hop 0 and hop 1 on three real platforms, which fits the per-hop analysis directly, and
+  they keep the authors' category balance. A smaller footprint also cuts read/processing time for every later run.
+- **Rejected.** Cutting every archive to the same share of its size: sizes reflect resolution (FORLAB is 164 GB
+  of large photos), so equal shares by size give unequal image counts per category, and random images would lose the pairing.
+  Deleting the full archives: saves nothing we need (Drive has room) and can't be undone.
+- **Pairing rule.** Same file name (without extension) and every folder of the shared path below the platform folder
+  must match the end of the pre-share path, so the generator folder must agree; otherwise no pair (never a guess).
+  Unit tests include same names under different generators. Code: `scripts/truefake_paired_subset.py`,
+  runner: `notebooks/02_truefake_paired_subset.ipynb`.

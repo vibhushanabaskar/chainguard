@@ -184,3 +184,13 @@ novelty wording must shift to real, measured sharing chains + calibrated simulat
   papers (CLIP, ViT, LoRA, CORAL, FiLM). Author lists checked against PDFs; DOIs checked via doi.org API.
   Links in `docs/paper_references.docx` (same [n] order as the paper).
 - Compiled on Overleaf: 0 errors, 0 warnings (6 box notices). Method details pinned down in D12.
+
+## 2026-12-10: TrueFake paired subset (feeds Experimental setup / Datasets)
+- What: decided to use only the 180k shared TrueFake images + their 60k pre-share originals (~120 GB) instead of all
+  694 GB (D13). Built `scripts/truefake_paired_subset.py`: streams each archive once (pigz), pairs by file name and
+  folders, writes 2 GB tar shards + `manifest_<category>.csv`, and can resume (one `_done_<category>.json` per category).
+  Notebook 02 runs it in Colab with a peek and a dry run before the full extraction.
+- Tests: 3 new tests (28 pass). The first version of the matcher paired unshared FLUX images with SDXL shared images of
+  the same name (partial folder match), so the rule was made strict: the generator folder must agree.
+- Pending: run notebook 02; check the dry-run pairing rate; record per-category counts in `docs/data.md`.
+- Progress report 2 for the guide updated to describe the subset.
