@@ -1,0 +1,497 @@
+\documentclass[]{IEEEphot}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{url}
+% Red placeholders: values that depend on our experiments. Search for \tbd before submission.
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+
+\jvol{xx}
+\jnum{xx}
+\jmonth{\tbd{Month}}
+\pubyear{2026}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+
+\begin{document}
+
+\title{ChainGuard: Hop-Aware Detection of AI-Generated\\ Images Under Multi-Hop Sharing Chains}
+
+\author{\tbd{Author 1},~\tbd{Author 2},~\tbd{Guide name}}
+
+\affil{\tbd{Department, Institution, City, Country}}
+
+\doiinfo{DOI: \tbd{to be assigned}}%
+
+\maketitle
+
+\markboth{\tbd{Journal name}}{ChainGuard: Hop-Aware Detection of AI-Generated Images}
+
+\begin{receivedinfo}%
+Manuscript received \tbd{date}.
+Corresponding author: \tbd{name} (e-mail: \tbd{e-mail}).
+\end{receivedinfo}
+
+\begin{abstract}
+AI-generated images increasingly reach their audience through messaging apps and social networks. Each forward,
+re-upload or screenshot resizes and re-compresses the image and erases the low-level traces on which detectors rely.
+Existing detectors are trained on clean images or on generic random distortions. They are evaluated either on images
+shared once or on mixed sharing histories reported as a single number, so it is still unknown how quickly detection
+fails as an image travels. We present ChainGuard, a hop-aware detector for AI-generated images that have been shared
+repeatedly. ChainGuard combines three components. (i) A chain simulator calibrated on the quantization tables, chroma
+subsampling and resize limits measured from WhatsApp, Instagram and Telegram, including screenshot hops. (ii) A CLIP
+ViT-B/16 backbone adapted with LoRA, a hop head that estimates from a single image how many times it was shared (0 to 10
+hops) and whether it was screenshotted, and a real/fake head that adapts to the predicted hop distribution through
+feature-wise linear modulation (FiLM). (iii) A hop-to-hop consistency loss in which each less-degraded copy guides the
+next one. We also introduce ForwardChain, a set of 300 images (150 real and 150 AI-generated) forwarded between real
+phones with every hop saved. It allows the first per-hop evaluation on controlled real sharing chains. On ForwardChain,
+ChainGuard reaches \tbd{X.XX} AUC at hop 10, against \tbd{Y.YY} for the best baseline. It extends the forwarding
+half-life from \tbd{a} to \tbd{b} hops, keeps the false-positive rate on real photos at \tbd{Z}\%, and estimates the
+hop count with a mean absolute error of \tbd{M} hops. On the external RRDataset and TrueFake benchmarks it
+\tbd{improves AUC by N points}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AI-generated image detection, image forensics, social media, sharing chains, JPEG compression, vision-language models,
+robustness.
+\end{IEEEkeywords}
+
+%======================================================================
+\section{Introduction}
+%======================================================================
+
+Text-to-image generators such as Stable Diffusion, FLUX and Midjourney now produce images that people cannot reliably
+tell apart from photographs. Such images are used in misinformation, fraud and harassment, and most of them do not
+reach people directly from the generator. They travel through messaging apps and social networks: they are forwarded
+from chat to chat, re-uploaded to other platforms and screenshotted on the way. We call each of these steps a
+\emph{hop}, and the sequence of hops an image goes through a \emph{sharing chain}.
+
+Every hop changes the image. Platforms resize the image to a maximum side length, re-encode it as JPEG with their own
+quantization tables and chroma subsampling, and remove metadata. A screenshot adds the phone's status and navigation
+bars, rescales the content to the display and saves the result in a new format. These operations act as low-pass
+filters and add compression artefacts of their own. In this way they remove exactly the high-frequency, pixel-level
+traces that most AI-image detectors use \cite{tan2024npr,mu2026hidanet,li2026phase}. Large-scale evaluations confirm
+the effect. Under JPEG compression at quality 50 or added noise, the fake-image accuracy of most published detectors
+falls close to zero \cite{li2025aigibench}. Detectors that work well on lab benchmarks drop close to chance on
+in-the-wild images \cite{yan2025sanity,konstantinidou2026wild}. Their accuracy also decreases as a synthetic image
+spends more time online \cite{karageorgiou2024fosid}.
+
+Recent work has started to move evaluation closer to real-world conditions. TrueFake \cite{dellanna2025truefake} shares
+images once through Facebook, X and Telegram. RRDataset \cite{li2025rrdataset} sends images through 2 to 6 transmission
+cycles on eight platforms. The NTIRE 2026 challenge \cite{gushchin2026ntire} and REM \cite{liu2026rem} train and test
+with chains of randomly sampled degradations. However, three questions remain open.
+First, \emph{how does detection decay hop by hop on real chains?} Existing data either stops at a single hop, reports
+several hop counts as one aggregate number, or has an unknown history.
+Second, \emph{do training degradations match what real platforms do?} Current chains are built from generic operators
+with hand-picked parameters, not from the settings that each platform actually uses.
+Third, \emph{can a detector use the sharing history?} No current detector estimates how many times an image has been
+shared, nor adapts its decision to that estimate. Methods for reconstructing the sharing history exist
+\cite{phan2019tracking,verde2023multiclue}, but they stop at three hops, rely on file headers that screenshots remove,
+and have never been combined with AI-image detection.
+
+In this paper we propose \textbf{ChainGuard}, a hop-aware detector of AI-generated images designed for multi-hop
+sharing. Our main contributions are:
+\begin{itemize}
+\item \textbf{ForwardChain}, a dataset of 300 images (150 real, 150 AI-generated from six generators) forwarded between
+real phones through WhatsApp, Instagram and Telegram, including screenshot chains, with every hop saved and labelled.
+To our knowledge, it is the first benchmark that allows hop-by-hop evaluation on controlled real sharing chains.
+\item A \textbf{calibrated chain simulator} whose platform operations reuse the quantization tables, chroma subsampling
+and resize limits measured on a held-out calibration split of ForwardChain. Screenshots are modelled as their own hop
+type, using real phone display geometry.
+\item A \textbf{hop-aware detector} built on CLIP ViT-B/16 with LoRA. A hop head predicts the hop count and a screenshot
+flag from a single image, without any metadata, and FiLM uses the predicted hop distribution to condition the real/fake
+decision.
+\item A \textbf{hop-to-hop consistency loss} that follows the order of the chain: the less-degraded copy (hop $k-1$)
+acts as a stop-gradient teacher for hop $k$.
+\item A \textbf{per-hop evaluation protocol}: AUC, true-positive rate on fakes and false-positive rate on real photos at
+each hop from 0 to 10, plus a \emph{forwarding half-life}, defined as the first hop at which AUC drops below 0.75.
+We use this protocol to compare ChainGuard with nine baselines on ForwardChain, RRDataset and TrueFake.
+\end{itemize}
+
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work and identifies the
+research gaps. Section~\ref{sec:method} describes ForwardChain, the simulator and the ChainGuard detector.
+Section~\ref{sec:results} reports the experiments, and Section~\ref{sec:conclusion} concludes.
+
+%======================================================================
+\section{Literature Survey}\label{sec:related}
+%======================================================================
+
+\subsection{Generalizable AI-Generated Image Detectors}
+Ojha \emph{et al.} \cite{ojha2023univfd} showed that classifiers trained end-to-end on GAN images collapse on diffusion
+models. A linear probe on frozen CLIP features generalizes much better. Cozzolino \emph{et al.} \cite{cozzolino2024raising}
+trained a linear SVM on CLIP features using only a few paired real and generated images. It reaches 90.0\% mean AUC on
+clean images and 85.2\% on post-processed ones. Forensic-MoE \cite{fang2025forensicmoe} adds generator-family experts
+to a frozen CLIP backbone and combines them with an adaptive router. A second line of work targets low-level
+artefacts. NPR \cite{tan2024npr} models the local pixel dependencies left by $2\times2$ up-sampling layers and reaches
+93.3\% mean accuracy over 28 generators. AIDE \cite{yan2025sanity} combines high- and low-frequency patch experts with
+semantic CLIP features. B-Free \cite{guillaro2025bfree} removes format and content biases from the training data and
+keeps about 92\% balanced accuracy on images that circulated online for 100 days. HiDA-Net \cite{mu2026hidanet} shows
+that resizing acts as a low-pass filter that destroys high-frequency fingerprints. It therefore classifies
+full-coverage native-resolution tiles, and adds an auxiliary JPEG quality-factor estimation head to separate
+compression cues from generation cues.
+These detectors are trained on clean images or on independent random augmentations, and are tested on isolated
+degradations. None of them models how many times an image has been shared, or uses that information in its decision.
+HiDA-Net's auxiliary head only estimates the quality factor of the last JPEG save, and only as a training aid.
+
+\subsection{Benchmarks for Real-World Conditions}
+GenImage \cite{zhu2023genimage} (2.68M images, 8 generators) established the standard cross-generator protocol. It
+tests degradations only one at a time: low resolution, JPEG compression or blur. AIGIBench \cite{li2025aigibench}
+retrains 11 detectors and shows that aggregate accuracy hides class-specific failures, and that JPEG compression at
+quality 50 drives fake-image accuracy close to zero for most detectors. Chameleon \cite{yan2025sanity} collects AI
+images that fooled human annotators, and nine detectors drop to near chance on it. ITW-SM \cite{konstantinidou2026wild}
+collects images directly from four social networks. Its ablations show that the choice of backbone, training data and
+augmentation can raise in-the-wild AUC by 26.87 points. SID-Set \cite{huang2025sida} targets social-media-style
+content with an explainable multimodal detector, but its images are not passed through any platform. Three benchmarks
+involve real sharing. TrueFake \cite{dellanna2025truefake} shares 180k images once through Facebook, X and Telegram,
+and profiles each platform's pipeline. RRDataset \cite{li2025rrdataset} applies 2 to 6 transmission cycles over eight
+platforms and adds physical re-digitization, but labels images only as real or AI-generated. FOSID
+\cite{karageorgiou2024fosid} follows viral synthetic images online for up to ten months and finds that AUC drops by up
+to 15.2 points between the first and last quarter of their online life, but the number and type of hops of each copy
+are unknown. The NTIRE 2026 challenge \cite{gushchin2026ntire} applies 1 to 5 random distortions drawn from 36
+transforms; the winning teams rely on large ensembles and heavy distortion augmentation.
+As a result, no benchmark offers controlled, hop-by-hop evidence on real sharing chains, and messaging apps, the main
+channel for forwarding images from person to person, are under-represented.
+
+\subsection{Robustness to Compression and Degradation Chains}
+CPTFormer \cite{li2026phase} builds on the observation that JPEG quantization changes the magnitude spectrum but keeps
+the phase of non-zero coefficients. It fuses phase tokens with CLIP RGB tokens and adds a difficulty-aware consistency
+loss on paired original and compressed images. REM \cite{liu2026rem} is the closest prior work. It models degradation
+as a chain $x^{(k)}=T_k\circ\cdots\circ T_1(x)$ of real-world operators, including app uploads and downloads, filters,
+crops and screenshots. It trains a model of the real-image distribution on a DINOv3 backbone tuned with LoRA, aligns
+clean and chain-degraded embeddings, and introduces the RealChain benchmark. QuAD \cite{guillaro2026quad} scores each
+near-duplicate copy of a viral image with an image-quality model and combines the copies' detector outputs as
+quality-calibrated likelihood ratios. FOSID's RASID \cite{karageorgiou2024fosid} similarly averages the scores of
+earlier copies.
+These methods leave four gaps:
+\begin{itemize}
+\item \emph{Uncalibrated chains.} The chain operators and their parameters are generic and hand-picked; they do not
+reproduce what specific platforms actually do.
+\item \emph{Unordered consistency.} Consistency losses compare a clean image with a degraded one and ignore the order of
+the chain.
+\item \emph{Several copies needed.} Quality-aware methods need several copies of the same image and a retrieval step at
+test time.
+\item \emph{Aggregate results.} Chain robustness is reported as one aggregate score rather than as a function of the
+number of hops.
+\end{itemize}
+
+\subsection{Reconstruction of the Sharing History}
+Phan \emph{et al.} \cite{phan2019tracking} first traced multiple sharing. They fuse DCT-histogram features learned by a
+CNN with JPEG header features, and recognize chains of up to three uploads on Facebook, Flickr and Twitter. Accuracy
+falls from 99.9\% for one share to 36--50\% for three. Verde \emph{et al.} \cite{verde2023multiclue} reconstruct the
+chain backwards one step at a time, with a cascade of classifiers that fuse DCT, compression-metadata and file-header
+clues. They reach 54.7\% accuracy for chains of length three, and show that some platforms erase the traces of earlier
+hops. These methods are limited to three hops, have been studied only on real camera images, and depend on headers
+that messaging apps rewrite and screenshots remove. Whether knowing an image's sharing history helps decide if it is
+AI-generated has not been studied.
+
+\subsection{Research Gaps and Positioning}
+Table~\ref{tab:gaps} summarizes the gaps and how ChainGuard addresses them. Earlier work measures how detection decays
+after sharing either on generic, synthetic distortion chains \cite{liu2026rem,gushchin2026ntire,guillaro2026quad} or on
+real shared images whose history is unknown or reported in aggregate
+\cite{li2025rrdataset,dellanna2025truefake,karageorgiou2024fosid,konstantinidou2026wild}. ChainGuard is, to our
+knowledge, the first approach that (i) measures per-hop detection decay on controlled real forwarding chains, (ii) trains
+with a simulator calibrated on measured platform settings, including screenshot hops, and (iii) estimates the sharing
+history from a single image and conditions the real/fake decision on it.
+
+\begin{table}[!t]
+\caption{Research gaps in the literature and how ChainGuard addresses them}
+\label{tab:gaps}
+\centering
+\small
+\begin{tabular}{|p{0.27\linewidth}|p{0.29\linewidth}|p{0.34\linewidth}|}
+\hline
+\textbf{Gap} & \textbf{Evidence} & \textbf{ChainGuard} \\ \hline
+G1: No per-hop evaluation on real chains & single hop \cite{dellanna2025truefake}; aggregated 2--6 cycles
+\cite{li2025rrdataset}; unknown history \cite{karageorgiou2024fosid,konstantinidou2026wild}; one aggregate score
+\cite{liu2026rem} & ForwardChain with every hop saved; metrics at hops 0--10 and forwarding half-life \\ \hline
+G2: Training degradations not calibrated to real platforms & random operators
+\cite{gushchin2026ntire,liu2026rem,guillaro2026quad}; single operations \cite{zhu2023genimage,li2025aigibench} &
+Simulator using quantization tables, subsampling and resize limits measured on real platforms \\ \hline
+G3: Detectors blind to the sharing history & no history modelling
+\cite{ojha2023univfd,tan2024npr,cozzolino2024raising,guillaro2025bfree}; JPEG quality only \cite{mu2026hidanet};
+several copies needed \cite{guillaro2026quad}; at most 3 hops \cite{phan2019tracking,verde2023multiclue} & Hop head
+(0--10 hops and screenshot flag) from a single image; FiLM conditioning of the real/fake head \\ \hline
+G4: Consistency ignores the order of the chain & clean versus degraded alignment \cite{liu2026rem,li2026phase} &
+Hop-to-hop consistency with the copy at hop $k-1$ as stop-gradient teacher \\ \hline
+G5: Screenshots treated as noise or as a random operation & \cite{liu2026rem,karageorgiou2024fosid,konstantinidou2026wild}
+& Screenshot operation with real phone geometry; screenshot chains in ForwardChain \\ \hline
+G6: False alarms on real photos under-reported & \cite{guillaro2025bfree,karageorgiou2024fosid,li2025aigibench} &
+False-positive rate on real photos at every hop, with the threshold fixed on clean data \\ \hline
+G7: Messaging apps under-studied & \cite{dellanna2025truefake,phan2019tracking,verde2023multiclue} & WhatsApp,
+Instagram and Telegram chains \\ \hline
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Methodology}\label{sec:method}
+%======================================================================
+
+\subsection{Problem Formulation}
+Let $x_0$ be an image with label $y\in\{0,1\}$, where 1 means AI-generated. A sharing chain applies a sequence of
+operations $T_1,\dots,T_K$, giving the copies $x_k=T_k(x_{k-1})$ for $k=1,\dots,K$. Each operation is a platform
+re-encode, a screenshot or a crop. We call $k$ the hop count of $x_k$ and set $s_k=1$ if any of $T_1,\dots,T_k$ is a
+screenshot, and $s_k=0$ otherwise. At test time the detector sees a single copy $x_k$, with $k$ and $s_k$ unknown. It
+must predict $y$, and it is also asked to predict $k$ and $s_k$. We consider $K\le 10$.
+
+\subsection{ForwardChain Dataset}
+ForwardChain contains 300 source images:
+\begin{itemize}
+\item 150 real images: 50 from TrueFake's FORLAB set \cite{dellanna2025truefake}, 50 from RRDataset's original real
+images \cite{li2025rrdataset} and 50 photos taken with our own phones;
+\item 150 AI-generated images: 75 from older generators (Stable Diffusion 1.5 and 2.1, StyleGAN2; 25 each) and 75 from
+recent ones (FLUX.1, SDXL, Stable Diffusion 3; 25 each), taken from TrueFake.
+\end{itemize}
+A stratified third (100 images) forms the \emph{calibration split}, used only to measure platform settings. The other
+200 images are used only for testing and never for training.
+
+The images are forwarded between \tbd{number} phones (\tbd{device models}) along four chain types:
+\begin{itemize}
+\item WhatsApp re-send (all images, 5 hops);
+\item WhatsApp forward (\tbd{60} images, \tbd{n} hops);
+\item mixed platforms, across WhatsApp, Instagram and Telegram (\tbd{100} images, \tbd{n} hops);
+\item chains with screenshots (\tbd{60} images, \tbd{n} hops).
+\end{itemize}
+Every received copy is saved. Messaging apps rename files, so each received file is matched to its source image by
+content. We trim uniform borders, compute a fingerprint (a $32\times32$ grayscale thumbnail plus a $4\times4$ colour
+thumbnail), and solve a one-to-one assignment with the Hungarian algorithm on cosine similarity. A match is accepted
+only if its similarity is at least 0.85 and exceeds the second-best candidate by at least 0.05. \tbd{Matching accuracy:
+x\%}. In total ForwardChain holds \tbd{N} labelled copies.
+
+\subsection{Calibrated Chain Simulator}
+The simulator turns a training image into a trajectory $x_0\rightarrow x_1\rightarrow\dots\rightarrow x_K$, recording
+$k$ and $s_k$ for every copy. It uses three operations.
+
+\emph{Platform re-encode.} For platform $p$, the image is downscaled so that its longer side is at most $L_p$, encoded
+as JPEG with the platform's luminance and chrominance quantization tables $Q_p$ and its chroma subsampling, and
+stripped of metadata. These settings are measured on the received files of the calibration split. We estimate the
+equivalent JPEG quality by fitting each observed quantization table to the standard IJG tables scaled to quality $q$,
+and keep the measured tables when no IJG quality fits exactly. Table~\ref{tab:platforms} lists the measured values.
+
+\begin{table}[!t]
+\caption{Platform settings measured on the ForwardChain calibration split}
+\label{tab:platforms}
+\centering
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Platform} & \textbf{Max side $L_p$ (px)} & \textbf{JPEG quality (est.)} & \textbf{Chroma subsampling} \\ \hline
+WhatsApp & \tbd{1600} & \tbd{75} & \tbd{4:2:0} \\ \hline
+Instagram & \tbd{1080} & \tbd{80} & \tbd{4:2:0} \\ \hline
+Telegram & \tbd{1280} & \tbd{87} & \tbd{4:2:0} \\ \hline
+\end{tabular}
+\end{table}
+
+\emph{Screenshot.} The image is fitted into the display of a phone profile (1080$\times$2400 and 720$\times$1600
+Android, 1170$\times$2532 iPhone). A status bar and a navigation bar with icon-sized marks are drawn, and the result
+is saved losslessly as PNG, as phones do.
+
+\emph{Crop.} A random crop keeps a fraction of each side drawn uniformly from $[0.8,0.98]$.
+
+\emph{Chain sampling.} For each training image we draw $K\sim\mathcal{U}\{0,\dots,10\}$. The first operation is always
+a platform re-encode, because an image must first be sent. Each later operation is a platform re-encode with
+probability 0.7, a screenshot with probability 0.2 and a crop with probability 0.1. The platform and the phone profile
+are drawn uniformly.
+
+\subsection{Hop-Aware Detector}
+\emph{Backbone.} We use the image encoder of CLIP ViT-B/16 \cite{radford2021clip,dosovitskiy2021vit}. Its weights are
+frozen, and LoRA adapters \cite{hu2022lora} of rank 8 are added to the attention projections. The input is a
+$224\times224$ crop taken at native resolution without resizing, because resizing removes the high-frequency evidence
+we want to keep \cite{mu2026hidanet}. We call $f\in\mathbb{R}^d$ the image embedding.
+
+\emph{Hop head.} A two-layer MLP maps $f$ to ten ordinal logits $z_1,\dots,z_{10}$, with
+$P(k\ge j)=\sigma(z_j)$, following rank-consistent ordinal regression \cite{cao2020coral}. It also outputs a screenshot
+logit $z_s$. From the ordinal outputs we derive a distribution over hop counts,
+$\hat p(k=j)=P(k\ge j)-P(k\ge j+1)$ for $j=0,\dots,10$, with $P(k\ge 0)=1$ and $P(k\ge 11)=0$.
+
+\emph{FiLM-modulated real/fake head.} A small network $g$ maps the predicted hop distribution and screenshot
+probability to a scale and a shift, $[\gamma,\beta]=g(\hat p,\sigma(z_s))$, which modulate the embedding feature-wise
+\cite{perez2018film}: $h=\gamma\odot f+\beta$. A two-layer MLP maps $h$ to the real/fake logit $z_y$. The decision
+therefore adapts to how many times the image appears to have been shared. Because the hop estimate is made from pixels
+alone, the detector does not depend on metadata or file headers.
+
+\subsection{Training Objective}
+For each training image we sample a trajectory and take 2 or 3 of its copies, ordered by hop count:
+$k_1<k_2<k_3$. The loss is
+\begin{equation}
+\mathcal{L}=\sum_{i}\Big[\mathcal{L}_{cls}(x_{k_i})+\alpha\,\mathcal{L}_{hop}(x_{k_i})\Big]
++\beta\sum_{i>1}\Big[\big(1-\cos(f_{k_i},\mathrm{sg}(f_{k_{i-1}}))\big)
++\mathrm{KL}\big(\mathrm{sg}(q_{k_{i-1}})\,\|\,q_{k_i}\big)\Big].
+\end{equation}
+The terms are as follows.
+\begin{itemize}
+\item $\mathcal{L}_{cls}$ is the binary cross-entropy on $z_y$.
+\item $\mathcal{L}_{hop}$ is the sum of the binary cross-entropies on the ten ordinal targets $\mathbb{1}[k\ge j]$ and on
+the screenshot flag $s_k$.
+\item $q_k$ is the predicted real/fake distribution of copy $x_k$.
+\item $\mathrm{sg}(\cdot)$ is the stop-gradient operator.
+\end{itemize}
+The consistency term makes the less-degraded copy act as teacher. Features and decisions on a copy with more hops are
+pulled towards those of the copy with fewer hops, and not the other way round. This keeps evidence step by step along
+the chain, instead of aligning only clean and degraded images. We use $\alpha=0.5$ and
+$\beta\in\{0.1,0.5,1.0\}$, selected on validation data (\tbd{selected value}). We train for \tbd{5--10} epochs with
+\tbd{optimizer, learning rate, batch size}.
+
+\subsection{Experimental Setup}
+\emph{Data.} We train on the Stable Diffusion V1.4 subset of GenImage \cite{zhu2023genimage}. A development
+configuration (about 20k images) is used to test the code and a full configuration for the reported runs. Simulated
+chains are generated on the fly. Cross-generator generalization is measured on the validation sets of the other
+GenImage generators. For external tests we use the multi-round transmission split of RRDataset \cite{li2025rrdataset},
+the Facebook, Telegram and X sets of TrueFake \cite{dellanna2025truefake}, and the 200 test images of ForwardChain at
+every hop.
+
+\emph{Baselines.} All trained baselines use the same backbone, data and training budget:
+(1) frozen CLIP with a linear head, in the style of UnivFD \cite{ojha2023univfd};
+(2) NPR as released \cite{tan2024npr};
+(3) JPEG and blur augmentation;
+(4) generic chains of 1 to 5 random distortions, in the style of NTIRE 2026 \cite{gushchin2026ntire};
+(5) clean-versus-degraded consistency training;
+(6) hand-crafted quality features with FiLM;
+(7) a three-way condition router (original, shared, recaptured);
+(8) our calibrated chains with the classification loss only;
+(9) the full ChainGuard model.
+
+\emph{Metrics.} At each hop from 0 to 10 we report AUC, balanced accuracy, the true-positive rate on AI-generated
+images and the false-positive rate on real photos. The decision threshold is fixed on clean validation data. We also
+report the forwarding half-life, defined as the first hop at which AUC falls below 0.75, and the mean absolute error of
+the hop estimate. All results are averaged over 3 seeds, with bootstrap 95\% confidence intervals. For analysis we
+compute azimuthally averaged power spectra at each hop and Grad-CAM maps at hop 0 and hop 8. All training runs on one
+NVIDIA A100 GPU.
+
+%======================================================================
+\section{Results and Discussion}\label{sec:results}
+%======================================================================
+\tbd{To be completed after the experiments.}
+
+\subsection{Per-Hop Decay of Existing Detectors}
+\tbd{AUC, TPR and FPR at hops 0--10 for the baselines on ForwardChain; half-life of each detector; WhatsApp-only
+versus mixed versus screenshot chains (check whether WhatsApp-only chains plateau after the first hop).}
+
+\subsection{Comparison with Baselines}
+\tbd{Main table: ForwardChain per-hop AUC, RRDataset transfer, TrueFake shared sets, mean $\pm$ 95\% CI over 3 seeds.}
+
+\subsection{Hop Estimation}
+\tbd{Hop-count MAE, screenshot-flag accuracy, confusion matrix.}
+
+\subsection{Ablation Study}
+\tbd{Calibrated vs.\ generic chains; with and without the hop head, FiLM and consistency loss; effect of $\beta$; effect
+of screenshot hops.}
+
+\subsection{Frequency and Attention Analysis}
+\tbd{Power spectra per hop; Grad-CAM at hop 0 vs.\ hop 8.}
+
+%======================================================================
+\section{Conclusion}\label{sec:conclusion}
+%======================================================================
+\tbd{To be completed after the experiments.}
+
+\section*{Acknowledgements}
+\tbd{Acknowledgements.}
+
+\begin{thebibliography}{99}
+
+\bibitem{tan2024npr}
+C.~Tan, H.~Liu, Y.~Zhao, S.~Wei, G.~Gu, P.~Liu, and Y.~Wei, ``Rethinking the up-sampling operations in CNN-based
+generative network for generalizable deepfake detection,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern
+Recognit. (CVPR)}, 2024.
+
+\bibitem{mu2026hidanet}
+L.~Mu, H.~Hu, X.~Zou, J.~Bai, and J.~Hu, ``No pixel left behind: A detail-preserving architecture for robust
+high-resolution AI-generated image detection,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2026.
+
+\bibitem{li2026phase}
+K.~Li, W.~Ren, W.~Wang, and X.~Cao, ``Detecting compressed AI-generated images via phase spectrum robustness,'' in
+\emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2026.
+
+\bibitem{li2025aigibench}
+Z.~Li \emph{et al.}, ``Is artificial intelligence generated image detection a solved problem?'' in \emph{Adv. Neural
+Inf. Process. Syst. (NeurIPS), Datasets and Benchmarks Track}, 2025.
+
+\bibitem{yan2025sanity}
+S.~Yan \emph{et al.}, ``A sanity check for AI-generated image detection,'' in \emph{Proc. Int. Conf. Learn.
+Represent. (ICLR)}, 2025.
+
+\bibitem{konstantinidou2026wild}
+D.~Konstantinidou \emph{et al.}, ``Navigating the challenges of AI-generated image detection in the wild: What truly
+matters?'' in \emph{Proc. ACM Int. Workshop Multimedia AI against Disinformation (MAD)}, 2026,
+doi: 10.1145/3810988.3812665.
+
+\bibitem{karageorgiou2024fosid}
+D.~Karageorgiou \emph{et al.}, ``Evolution of detection performance throughout the online lifespan of synthetic
+images,'' in \emph{Proc. Eur. Conf. Comput. Vis. (ECCV) Workshops}, LNCS, Springer, 2024,
+doi: 10.1007/978-3-031-92648-8\_24.
+
+\bibitem{dellanna2025truefake}
+S.~Dell'Anna \emph{et al.}, ``TrueFake: A real world case dataset of last generation fake images also shared on
+social networks,'' in \emph{Proc. Int. Joint Conf. Neural Netw. (IJCNN)}, 2025, doi: 10.1109/IJCNN64981.2025.11228911.
+
+\bibitem{li2025rrdataset}
+C.~Li \emph{et al.}, ``Bridging the gap between ideal and real-world evaluation: Benchmarking AI-generated image
+detection in challenging scenarios,'' in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2025.
+
+\bibitem{gushchin2026ntire}
+A.~Gushchin \emph{et al.}, ``NTIRE 2026 challenge on robust AI-generated image detection in the wild,'' in
+\emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2026.
+
+\bibitem{liu2026rem}
+R.~Liu, Y.~Han, Z.~Zhang, L.~Yao, Z.~Yan \emph{et al.}, ``Beyond artifacts: Real-centric envelope modeling for
+reliable AI-generated image detection,'' in \emph{Proc. Eur. Conf. Comput. Vis. (ECCV)}, LNCS, Springer, 2026,
+doi: 10.1007/978-3-032-37429-5\_14.
+
+\bibitem{phan2019tracking}
+Q.-T. Phan, G.~Boato, R.~Caldelli, and I.~Amerini, ``Tracking multiple image sharing on social networks,'' in
+\emph{Proc. IEEE Int. Conf. Acoust., Speech Signal Process. (ICASSP)}, 2019, doi: 10.1109/ICASSP.2019.8683144.
+
+\bibitem{verde2023multiclue}
+S.~Verde \emph{et al.}, ``Multi-clue reconstruction of sharing chains for social media images,'' \emph{IEEE Trans.
+Multimedia}, vol.~25, 2023, doi: 10.1109/TMM.2023.3253389.
+
+\bibitem{ojha2023univfd}
+U.~Ojha, Y.~Li, and Y.~J. Lee, ``Towards universal fake image detectors that generalize across generative models,''
+in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2023.
+
+\bibitem{cozzolino2024raising}
+D.~Cozzolino, G.~Poggi, R.~Corvi, M.~Nie{\ss}ner, and L.~Verdoliva, ``Raising the bar of AI-generated image detection
+with CLIP,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2024.
+
+\bibitem{fang2025forensicmoe}
+M.~Fang \emph{et al.}, ``Forensic-MoE: Exploring comprehensive synthetic image detection traces with mixture of
+experts,'' in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2025.
+
+\bibitem{guillaro2025bfree}
+F.~Guillaro, G.~Zingarini, B.~Usman, A.~Sud, D.~Cozzolino, and L.~Verdoliva, ``A bias-free training paradigm for more
+general AI-generated image detection,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025.
+
+\bibitem{zhu2023genimage}
+M.~Zhu \emph{et al.}, ``GenImage: A million-scale benchmark for detecting AI-generated image,'' in \emph{Adv. Neural
+Inf. Process. Syst. (NeurIPS), Datasets and Benchmarks Track}, 2023.
+
+\bibitem{huang2025sida}
+Z.~Huang \emph{et al.}, ``SIDA: Social media image deepfake detection, localization and explanation with large
+multimodal model,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025.
+
+\bibitem{guillaro2026quad}
+F.~Guillaro, V.~De~Rosa, D.~Cozzolino, and L.~Verdoliva, ``Quality-aware calibration for AI-generated image detection
+in the wild,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2026.
+
+\bibitem{radford2021clip}
+A.~Radford \emph{et al.}, ``Learning transferable visual models from natural language supervision,'' in \emph{Proc.
+Int. Conf. Mach. Learn. (ICML)}, 2021, pp.~8748--8763.
+
+\bibitem{dosovitskiy2021vit}
+A.~Dosovitskiy \emph{et al.}, ``An image is worth 16x16 words: Transformers for image recognition at scale,'' in
+\emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2021.
+
+\bibitem{hu2022lora}
+E.~J. Hu \emph{et al.}, ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. Int. Conf. Learn.
+Represent. (ICLR)}, 2022.
+
+\bibitem{cao2020coral}
+W.~Cao, V.~Mirjalili, and S.~Raschka, ``Rank consistent ordinal regression for neural networks with application to age
+estimation,'' \emph{Pattern Recognit. Lett.}, vol.~140, pp.~325--331, 2020, doi: 10.1016/j.patrec.2020.11.008.
+
+\bibitem{perez2018film}
+E.~Perez, F.~Strub, H.~de~Vries, V.~Dumoulin, and A.~Courville, ``FiLM: Visual reasoning with a general conditioning
+layer,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2018, doi: 10.1609/aaai.v32i1.11671.
+
+\end{thebibliography}
+
+\end{document}
