@@ -163,3 +163,13 @@ search; REM via Crossref). List, relevance notes and excluded preprints in `docs
 **Finding.** REM/RealChain (ECCV 2026) and GlobalForge (preprint) already study generic degradation chains, so our
 novelty wording must shift to real, measured sharing chains + calibrated simulator + screenshots + hop head.
 **Paper section.** Related Work; Introduction (positioning).
+
+## 2026-12-10: Literature survey written (feeds Related Work / Introduction)
+- What: thematic survey of the 20 papers -> `docs/literature_survey.md` (4 themes, gap table G1-G7, positioning statement,
+  claims to avoid, IEEE-style references). Checked `docs/literature_summaries.md` against the ranked list: consistent.
+- Checked in the PDF text: RealChain (REM) already includes screenshots and real app propagation, but reports one
+  aggregate score. HiDA-Net has an auxiliary JPEG-QF head. SID-Set images are not platform-shared. RRDataset uses 2-6
+  cycles with real/AI labels only.
+- Outcome: our novelty is the combination of real controlled per-hop chains (ForwardChain), calibration on measured
+  platform settings, hop-count conditioning via FiLM from a single image, and ordered hop-to-hop consistency.
+  Corrected three relevance notes in `docs/literature.md`.

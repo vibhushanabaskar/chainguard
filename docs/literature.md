@@ -9,7 +9,7 @@ Note: ICLR proceedings are a top-tier (CORE A*) venue but historically not all a
 | # | Year | Paper | Venue | Relevance to ChainGuard |
 |---|------|-------|-------|-------------------------|
 | 01 | 2025 | Li et al., *Bridging the Gap Between Ideal and Real-world Evaluation: Benchmarking AI-Generated Image Detection in Challenging Scenarios* (RRDataset) | ICCV 2025 | Real multi-platform, multi-round sharing benchmark; our external test set |
-| 02 | 2026 | Liu et al., *Beyond Artifacts: Real-Centric Envelope Modeling for Reliable AI-Generated Image Detection* (REM, RealChain) | ECCV 2026 (LNCS) | Chain-degradation benchmark simulating multi-round cross-platform sharing: closest prior to our per-hop analysis |
+| 02 | 2026 | Liu et al., *Beyond Artifacts: Real-Centric Envelope Modeling for Reliable AI-Generated Image Detection* (REM, RealChain) | ECCV 2026 (LNCS) | Chain-degradation benchmark (RealChain) with app upload/download, filters, crops and screenshots; clean-vs-degraded consistency; reports one aggregate CD score. Closest prior |
 | 03 | 2026 | Gushchin et al., *NTIRE 2026 Challenge on Robust AI-Generated Image Detection in the Wild* | CVPRW 2026 | Training with chains of 1-5 random distortions; current state of practice |
 | 04 | 2026 | Guillaro et al., *Quality-Aware Calibration for AI-Generated Image Detection in the Wild* (QuAD) | CVPRW 2026 | Reshared near-duplicates of the same image; synthetic crop/resize/compress chains (AncesTree) |
 | 05 | 2026 | Li et al., *Detecting Compressed AI-Generated Images via Phase Spectrum Robustness* | CVPR 2026 | Difficulty-aware consistency loss for social-network-compressed images (close to our consistency term) |
@@ -20,9 +20,9 @@ Note: ICLR proceedings are a top-tier (CORE A*) venue but historically not all a
 | 10 | 2023 | Verde et al., *Multi-Clue Reconstruction of Sharing Chains for Social Media Images* | IEEE Trans. Multimedia 25 | Recovers sharing history up to 3 steps: basis for our hop head |
 | 11 | 2019 | Phan et al., *Tracking Multiple Image Sharing on Social Networks* | ICASSP 2019 (IEEE) | Up to 3 successive up/downloads traced: earliest multi-hop sharing forensics |
 | 12 | 2025 | Li et al., *Is Artificial Intelligence Generated Image Detection a Solved Problem?* (AIGIBench) | NeurIPS 2025 (D&B) | Robustness to degradation across 11 detectors |
-| 13 | 2026 | Mu et al., *No Pixel Left Behind: A Detail-Preserving Architecture for Robust High-Resolution AI-Generated Image Detection* (HiDA-Net) | ICLR 2026 | Resizing acts as a low-pass filter that erases traces: supports our frequency analysis |
+| 13 | 2026 | Mu et al., *No Pixel Left Behind: A Detail-Preserving Architecture for Robust High-Resolution AI-Generated Image Detection* (HiDA-Net) | ICLR 2026 | Resizing acts as a low-pass filter that erases traces; auxiliary JPEG quality-factor head (nearest prior to our hop head) |
 | 14 | 2024 | Cozzolino et al., *Raising the Bar of AI-generated Image Detection with CLIP* | CVPRW 2024 | CLIP-based detection robust to laundered/impaired images (our backbone family) |
-| 15 | 2025 | Huang et al., *SIDA: Social Media Image Deepfake Detection, Localization and Explanation with Large Multimodal Model* | CVPR 2025 | Social-media deepfake dataset (SID-Set) |
+| 15 | 2025 | Huang et al., *SIDA: Social Media Image Deepfake Detection, Localization and Explanation with Large Multimodal Model* | CVPR 2025 | Social-media-style deepfake dataset (SID-Set); images are not actually shared through platforms |
 | 16 | 2025 | Yan et al., *A Sanity Check for AI-generated Image Detection* (Chameleon, AIDE) | ICLR 2025 | In-the-wild hard cases; detectors fail |
 | 17 | 2025 | Fang et al., *Forensic-MoE: Exploring Comprehensive Synthetic Image Detection Traces with Mixture of Experts* | ICCV 2025 | Expert routing for detection (related to condition-aware decisions) |
 | 18 | 2024 | Tan et al., *Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection* (NPR) | CVPR 2024 | Baseline detector |
@@ -48,3 +48,5 @@ Note: ICLR proceedings are a top-tier (CORE A*) venue but historically not all a
   chains. Our distinct angle: **real** platform chains (ForwardChain) + a simulator **calibrated** on measured platform
   settings + **screenshot** hops + a learned **hop-count head**. Wording must say "first controlled study on real, measured
   sharing chains", not "first chain analysis".
+- Checked 2026-12-10: screenshots alone are not new (REM's RealChain includes them), nor is an auxiliary degradation head
+  (HiDA-Net's QFE). The novelty lies in the combination; see `docs/literature_survey.md` section 6.
