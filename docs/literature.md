@@ -13,14 +13,14 @@ Note: ICLR proceedings are a top-tier (CORE A*) venue but historically not all a
 | 03 | 2026 | Gushchin et al., *NTIRE 2026 Challenge on Robust AI-Generated Image Detection in the Wild* | CVPRW 2026 | Training with chains of 1-5 random distortions; current state of practice |
 | 04 | 2026 | Guillaro et al., *Quality-Aware Calibration for AI-Generated Image Detection in the Wild* (QuAD) | CVPRW 2026 | Reshared near-duplicates of the same image; synthetic crop/resize/compress chains (AncesTree) |
 | 05 | 2026 | Li et al., *Detecting Compressed AI-Generated Images via Phase Spectrum Robustness* | CVPR 2026 | Difficulty-aware consistency loss for social-network-compressed images (close to our consistency term) |
-| 06 | 2025 | *TrueFake: A Real World Case Dataset of Last Generation Fake Images also Shared on Social Networks* | IJCNN 2025 (IEEE) | Single share on Facebook/X/Telegram; our test data |
+| 06 | 2025 | Dell'Anna et al., *TrueFake: A Real World Case Dataset of Last Generation Fake Images also Shared on Social Networks* | IJCNN 2025 (IEEE) | Single share on Facebook/X/Telegram; our test data |
 | 07 | 2024 | Karageorgiou et al., *Evolution of Detection Performance throughout the Online Lifespan of Synthetic Images* (FOSID) | ECCV 2024 Workshops (LNCS) | Detection decays with time online (uncontrolled hops) |
 | 08 | 2026 | Konstantinidou et al., *Navigating the Challenges of AI-Generated Image Detection in the Wild: What Truly Matters?* (ITW-SM) | ACM MAD '26 | In-the-wild social media test set; what drives robustness |
 | 09 | 2025 | Guillaro et al., *A Bias-Free Training Paradigm for More General AI-generated Image Detection* (B-Free) | CVPR 2025 | Robust training; evaluation on viral social-media images |
 | 10 | 2023 | Verde et al., *Multi-Clue Reconstruction of Sharing Chains for Social Media Images* | IEEE Trans. Multimedia 25 | Recovers sharing history up to 3 steps: basis for our hop head |
 | 11 | 2019 | Phan et al., *Tracking Multiple Image Sharing on Social Networks* | ICASSP 2019 (IEEE) | Up to 3 successive up/downloads traced: earliest multi-hop sharing forensics |
 | 12 | 2025 | Li et al., *Is Artificial Intelligence Generated Image Detection a Solved Problem?* (AIGIBench) | NeurIPS 2025 (D&B) | Robustness to degradation across 11 detectors |
-| 13 | 2026 | *No Pixel Left Behind: A Detail-Preserving Architecture for Robust High-Resolution AI-Generated Image Detection* (HiDA-Net) | ICLR 2026 | Resizing acts as a low-pass filter that erases traces: supports our frequency analysis |
+| 13 | 2026 | Mu et al., *No Pixel Left Behind: A Detail-Preserving Architecture for Robust High-Resolution AI-Generated Image Detection* (HiDA-Net) | ICLR 2026 | Resizing acts as a low-pass filter that erases traces: supports our frequency analysis |
 | 14 | 2024 | Cozzolino et al., *Raising the Bar of AI-generated Image Detection with CLIP* | CVPRW 2024 | CLIP-based detection robust to laundered/impaired images (our backbone family) |
 | 15 | 2025 | Huang et al., *SIDA: Social Media Image Deepfake Detection, Localization and Explanation with Large Multimodal Model* | CVPR 2025 | Social-media deepfake dataset (SID-Set) |
 | 16 | 2025 | Yan et al., *A Sanity Check for AI-generated Image Detection* (Chameleon, AIDE) | ICLR 2025 | In-the-wild hard cases; detectors fail |
@@ -28,6 +28,13 @@ Note: ICLR proceedings are a top-tier (CORE A*) venue but historically not all a
 | 18 | 2024 | Tan et al., *Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection* (NPR) | CVPR 2024 | Baseline detector |
 | 19 | 2023 | Ojha et al., *Towards Universal Fake Image Detectors that Generalize Across Generative Models* (UnivFD) | CVPR 2023 | Baseline; frozen CLIP + linear |
 | 20 | 2023 | Zhu et al., *GenImage: A Million-Scale Benchmark for Detecting AI-Generated Image* | NeurIPS 2023 (D&B) | Training dataset |
+
+## PDFs (downloaded 2026-12-10 to `literature/`, not in git)
+- File names: `NN_Year_FirstAuthor_ShortTitle_Venue.pdf`, NN = rank above. First page of every file checked against the title.
+- 18 are the published versions (CVF, NeurIPS, ICLR, IEEE Xplore and Springer via the college VPN).
+- 02 (REM, ECCV 2026) and 08 (ACM MAD '26) are the authors' arXiv copies (`_author-copy`): the ECCV 2026 Springer volume
+  isn't covered by the college subscription and isn't on ecva.net yet; ACM's site blocks scripted downloads.
+  Cite the published versions (DOIs 10.1007/978-3-032-37429-5_14 and 10.1145/3810988.3812665).
 
 ## Excluded by the inclusion rule (preprints): cite only as related preprints if needed
 - DCPT, *Degradation-Consistent Paired Training* (arXiv 2604.10102): clean/degraded consistency; closest method, unpublished.
