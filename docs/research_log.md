@@ -173,3 +173,14 @@ novelty wording must shift to real, measured sharing chains + calibrated simulat
 - Outcome: our novelty is the combination of real controlled per-hop chains (ForwardChain), calibration on measured
   platform settings, hop-count conditioning via FiLM from a single image, and ordered hop-to-hop consistency.
   Corrected three relevance notes in `docs/literature.md`.
+
+## 2026-12-10: Paper draft on Overleaf (Abstract, Introduction, Literature Survey, Methodology)
+- What: `paper/chainguard.tex` (IEEE Photonics Journal template `IEEEphot`, the student's Overleaf project). Filled
+  abstract, keywords, introduction with 5 contributions, literature survey (4 themes + gap table G1-G7), methodology
+  (formulation, ForwardChain, calibrated simulator, hop-aware detector, loss, experimental setup). Results and
+  conclusion are placeholders. All values that depend on experiments are red `\tbd{}` placeholders (abstract numbers,
+  measured platform table, phone models, chain lengths, matching accuracy, optimizer, selected beta).
+- References: embedded `thebibliography` (the template's `thesis.bib` does not exist): 20 survey papers + 5 method
+  papers (CLIP, ViT, LoRA, CORAL, FiLM). Author lists checked against PDFs; DOIs checked via doi.org API.
+  Links in `docs/paper_references.docx` (same [n] order as the paper).
+- Compiled on Overleaf: 0 errors, 0 warnings (6 box notices). Method details pinned down in D12.

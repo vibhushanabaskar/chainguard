@@ -111,3 +111,14 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 - **Byte-exact originals.** Hop 0 files are byte copies of the archive members (format kept: real photos are mostly JPEG,
   generated images often PNG). After hop 1 every image is a platform JPEG, so the known real-JPEG / fake-PNG format bias
   only affects hop 0, and we report hop-0 numbers with that caveat.
+
+## D12 (2026-12-10): Method details fixed while writing the Methodology section
+- **Consistency KL is on the real/fake distribution.** The plan wrote KL(sg(p_{k-1}) || p_k) without defining p. If p
+  were the *hop* distribution, the KL would pull hop k's hop prediction towards hop k-1's and fight the hop loss. So
+  p = q_k, the real/fake predictive distribution. Paired copies are the 2-3 sampled hops ordered k1 < k2 < k3 (not
+  necessarily adjacent hops). Alternative (KL on hop distribution) rejected for the conflict above.
+- **Ordinal hop head = CORAL-style cumulative logits** (10 logits, P(k >= j) = sigmoid(z_j)); hop distribution
+  p(k=j) = P(k>=j) - P(k>=j+1) feeds FiLM together with the screenshot probability. Alternatives: 11-way softmax
+  (ignores order), regression (no distribution for FiLM). Ref: Cao et al., Pattern Recognit. Lett. 2020.
+- FiLM input uses the *predicted* hop distribution in training and test (no teacher forcing), so train and test match.
+  Can be revisited if training is unstable (then: ground truth for the first epoch).
