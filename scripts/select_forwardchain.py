@@ -83,7 +83,7 @@ def main() -> None:
     rng = random.Random(cfg["seed"])
     pool = load_pool(Path(a.pool))
     if a.exclude:
-        bad = {l.strip() for l in open(a.exclude, encoding="utf-8") if l.strip()}
+        bad = {l.split("#")[0].strip() for l in open(a.exclude, encoding="utf-8")} - {""}
         pool = pool[~pool["file"].isin(bad)]
 
     rows = []

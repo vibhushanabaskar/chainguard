@@ -8,7 +8,7 @@ Feeds the paper's Datasets section.
 | GenImage | Training (SD V1.4) + cross-generator test | github.com/GenImage-Dataset/GenImage (Google Drive) | Non-commercial research | `chainguard/raw/genimage` | in progress: 30 / 208 files copied (2026-12-10); rest blocked by Drive daily copy limit |
 | RRDataset | External test: real multi-share (`transfer/`) | zenodo.org/records/14963880 | CC BY 4.0 | `chainguard/raw/rrdataset` | done 2026-12-10, 2 files, 22.28 GB, MD5 OK |
 | TrueFake | External test: single share per platform | github.com/MMLab-unitn/TrueFake-IJCNN25 (Google Drive) | CC BY 4.0 | `chainguard/raw/truefake` | done 2026-12-10, 14 files, 694.45 GB, MD5 OK |
-| ForwardChain (ours) | Simulator calibration (100) + test (200) | Our phones | Ours | `chainguard/forwardchain` | not collected |
+| ForwardChain (ours) | Simulator calibration (100) + test (200) | Our phones | Ours | `chainguard/forwardchain` | selection v2 in progress (D14); not forwarded yet |
 
 ## Download notes
 (Filled in as each dataset is downloaded: exact files, sizes, checksums, image counts per split.)
@@ -48,7 +48,11 @@ Feeds the paper's Datasets section.
 - Method per file (gdown or server-side API copy) and MD5s: `raw/truefake/_downloaded.json`.
 - The 3 shared sets are small (26 GB in total) compared with the pre-social partitions (668 GB).
 - **Used subset (D13):** the 3 shared sets + the 60k pre-share originals they came from, extracted by
-  `notebooks/02_truefake_paired_subset.ipynb` to `shards/truefake_paired/` (~95 GB, expected). Status: not run yet.
+  `notebooks/02_truefake_paired_subset.ipynb` to `shards/truefake_paired/`. Status 2026-12-11: running; FLUX.1, SD 1.5,
+  SD 2, SD 3 done (5,000 kept of 40,000 each, all paired on 3 platforms). Prompt subjects (paper Sec. III): DM images
+  are split equally into animals / faces / landscapes / general; GAN images are faces only.
+- **Exclusion rule (D14):** the TrueFake originals used in ForwardChain (`source_member` in its manifest) and their
+  shared copies are removed from training and validation.
 
 ### GenImage
 - Official shared Drive folder: 8 generators, each one multi-part split zip (`.zip` + `.z01..`) holding both train/ and val/,

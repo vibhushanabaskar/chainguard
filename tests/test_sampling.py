@@ -10,7 +10,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from sample_from_tars import sample  # noqa: E402
+from sample_from_tars import sample, sample_from_paired, subject_of  # noqa: E402
+from truefake_paired_subset import ShardWriter  # noqa: E402
 
 
 def make_tar(path: Path, n_real=60, n_fake=60):
@@ -40,8 +41,7 @@ def test_sample_reservoir_and_filter(tmp_path):
 
 def test_select_forwardchain(tmp_path):
     pool = tmp_path / "pool"
-    tags = {"truefake_forlab": 60, "rrdataset_real": 60, "truefake_sd15": 30, "truefake_sd2": 30,
-            "truefake_stylegan2": 30, "truefake_flux1": 30, "truefake_sdxl": 30, "truefake_sd3": 30}
+    tags = {"truefake_forlab": 60, "rrdataset_real": 60, "truefake_sd15": 40, "truefake_sd2": 40, "truefake_flux1": 30, "truefake_sdxl": 30, "truefake_sd3": 30}
     rows = []
     for t, n in tags.items():
         (pool / t).mkdir(parents=True)
@@ -73,3 +73,27 @@ def test_select_forwardchain(tmp_path):
     # per-group calibration share is ~1/3
     share = df.groupby("group")["split"].apply(lambda s: (s == "calibration").mean())
     assert share.between(0.3, 0.37).all(), share
+
+
+def test_sample_from_paired_spreads_over_subjects(tmp_path):
+    shards, rows = tmp_path / "shards", []
+    w = ShardWriter(tmp_path / "local", shards, "presocial_Fake_X", max_bytes=4000)
+    for subj in ("animals", "faces", "landscapes", "general"):
+        for i in range(30):
+            name = f"PreSocial/Fake/X/{subj}/{i:05d}.png"
+            buf = __import__("io").BytesIO()
+            Image.fromarray(np.full((8, 8, 3), i, np.uint8)).save(buf, "PNG")
+            rows.append({"category": "Fake_X", "presocial_member": name, "shard": w.add(name, buf.getvalue())})
+    w.close()
+    assert len(list(shards.glob("*.tar"))) > 1
+    man = tmp_path / "manifest_Fake_X.csv"
+    pd.DataFrame(rows).to_csv(man, index=False)
+    res = sample_from_paired(man, shards, 21, tmp_path / "pool", "x", seed=0, subjects="landscape|general")
+    subj = pd.Series([r["subject"] for r in res]).value_counts().to_dict()
+    assert subj == {"general": 11, "landscapes": 10}
+    df = pd.read_csv(tmp_path / "pool" / "manifest.csv")
+    assert len(df) == 21 and all((tmp_path / "pool" / f).exists() for f in df["file"])
+    assert not list((tmp_path / "pool").glob("_tmp_*"))
+    again = sample_from_paired(man, shards, 21, tmp_path / "pool2", "x", seed=0, subjects="landscape|general")
+    assert [r["member"] for r in res] == [r["member"] for r in again]
+    assert subject_of("PreSocial/Real/FORLAB/00026.jpg") == ""

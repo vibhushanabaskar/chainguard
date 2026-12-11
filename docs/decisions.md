@@ -16,6 +16,9 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D9 | 2026-12-10 | Chain simulator design | Method (simulator) |
 | D10 | 2026-12-10 | Picture-region detection for screenshots (largest non-flat block) | Datasets / Method |
 | D11 | 2026-12-10 | ForwardChain sources and archive sampling | Datasets (ForwardChain) |
+| D12 | 2026-12-10 | Method details: KL on real/fake, CORAL hop head, predicted hop distribution into FiLM | Method |
+| D13 | 2026-12-10 | Paired TrueFake subset instead of all 694 GB | Datasets |
+| D14 | 2026-12-11 | ForwardChain selection v2: content-matched subjects, no identifiable people | Datasets (ForwardChain) |
 
 ---
 
@@ -136,3 +139,23 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
   must match the end of the pre-share path, so the generator folder must agree; otherwise no pair (never a guess).
   Unit tests include same names under different generators. Code: `scripts/truefake_paired_subset.py`,
   runner: `notebooks/02_truefake_paired_subset.ipynb`.
+
+## D14 (2026-12-11): ForwardChain selection v2 (replaces the v1 pool of D11)
+- **Problem found in v1 (contact sheets of notebook 01).** Reading only the start of each archive gave AI images from
+  the first subject folder only: all 150 fakes were *animals*, while the real images were street scenes, events and
+  people. A detector could separate the classes by subject, so the ForwardChain test would be confounded. Many
+  RRDataset real images (and some FORLAB) showed identifiable people: children in close-up, public figures, war scenes,
+  which contradicts the reason FFHQ was excluded (D11). One SD 1.5 image was blank (black), a few had fake watermark text.
+- **Choice.** (1) AI images sampled from the TrueFake paired subset (D13), which covers every subject folder, spread
+  evenly over the **landscapes** and **general** prompt subjects. Faces excluded (privacy symmetry with the real side);
+  animals excluded so the subject mix matches real photos (scenes, places, objects). (2) StyleGAN dropped: TrueFake's
+  GAN images are faces only. Older generators = SD 1.5 (38) + SD 2 (37); newer = FLUX.1, SDXL, SD 3 (25 each).
+  (3) RRDataset real sampled from the whole train/val real folder (2 GB, full read), FORLAB from the paired subset.
+  (4) Pools larger than the quota (fakes 60-80, FORLAB 150, RRDataset 200) and a rejects list
+  (`configs/forwardchain_rejects.txt`) built from the contact sheets: identifiable people, children, public figures,
+  war or violence, visible text or logos, broken images. Own photos and the chain plan are unchanged.
+- **Training overlap.** ForwardChain's TrueFake originals now come from the paired subset, which is also the training
+  source. The ~175 source members listed in ForwardChain's `manifest.csv` (`source_member`) **must be excluded from
+  training and validation** by the data loaders (and their shared copies too).
+- **v1 outputs** were moved to `forwardchain/_v1_discarded/` on Drive (not deleted). Nothing had been forwarded yet.
+- Runner: `notebooks/03_forwardchain_selection_v2.ipynb`; sampler: `sample_from_paired` in `scripts/sample_from_tars.py`.

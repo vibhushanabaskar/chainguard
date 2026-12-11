@@ -89,6 +89,78 @@ def sample(archive: str, n: int, scan: int, out: Path, tag: str, seed: int, patt
     return rows
 
 
+def subject_of(member: str) -> str:
+    """Subject folder of a TrueFake pre-share member: PreSocial/Fake/<gen>/<subject>/x.png -> <subject>.
+    Members without a subject folder (e.g. PreSocial/Real/FORLAB/x.jpg) return ''."""
+    parts = member.split("/")
+    return parts[3] if len(parts) >= 5 else ""
+
+
+def sample_from_paired(manifest: Path, shard_dir: Path, n: int, out: Path, tag: str, seed: int,
+                       subjects: str | None = None) -> list[dict]:
+    """Sample `n` images from the TrueFake paired subset (notebook 02), spread evenly over subject folders.
+
+    The subset covers every subject folder of the archive (unlike reading the start of a .tar.gz), so the sample
+    is not limited to the first folder. `subjects` is a regex on the subject folder name (case-insensitive);
+    members of other subjects are skipped. Writes original bytes + <out>/manifest.csv (same columns as
+    `sample`, plus `subject`).
+    """
+    rng = random.Random(seed)
+    rx = re.compile(subjects, re.I) if subjects else None
+    with open(manifest, newline="", encoding="utf-8") as f:
+        rows = [(r["presocial_member"], r["shard"]) for r in csv.DictReader(f)]
+    by_subject: dict[str, list[tuple[str, str]]] = {}
+    for member, shard in rows:
+        s = subject_of(member)
+        if rx is None or rx.search(s):
+            by_subject.setdefault(s, []).append((member, shard))
+    if not by_subject:
+        raise ValueError(f"{tag}: no members match subjects={subjects!r}; "
+                         f"available: {sorted({subject_of(m) for m, _ in rows})}")
+    keys = sorted(by_subject)
+    quota = {k: n // len(keys) + (1 if i < n % len(keys) else 0) for i, k in enumerate(keys)}
+    picked: list[tuple[str, str]] = []
+    for k in keys:
+        cand = sorted(by_subject[k])
+        if len(cand) < quota[k]:
+            raise ValueError(f"{tag}: subject {k!r} has {len(cand)} images, need {quota[k]}")
+        picked += rng.sample(cand, quota[k])
+    picked.sort()
+    want: dict[str, set[str]] = {}
+    for member, shard in picked:
+        want.setdefault(shard, set()).add(member)
+    out.mkdir(parents=True, exist_ok=True)
+    data: dict[str, Path] = {}
+    for shard, members in want.items():
+        with tarfile.open(shard_dir / shard, mode="r:") as tf:   # uncompressed: headers are read, data skipped
+            for m in tf:
+                if m.name in members:
+                    p = out / f"_tmp_{len(data):05d}{Path(m.name).suffix.lower()}"
+                    with tf.extractfile(m) as src, open(p, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    data[m.name] = p
+                    if all(x in data for x in members):
+                        break
+    missing = [m for m, _ in picked if m not in data]
+    if missing:
+        raise RuntimeError(f"{tag}: {len(missing)} members not found in their shards, e.g. {missing[0]}")
+    result = []
+    for j, (member, shard) in enumerate(picked):
+        dst = out / f"{tag}_{j:04d}{Path(member).suffix.lower()}"
+        data[member].replace(dst)
+        with Image.open(dst) as im:
+            w, h, fmt = im.width, im.height, im.format
+        result.append({"tag": tag, "archive": shard, "member": member, "file": dst.name, "bytes": dst.stat().st_size,
+                       "width": w, "height": h, "format": fmt, "subject": subject_of(member)})
+    with open(out / "manifest.csv", "w", newline="", encoding="utf-8") as f:
+        wr = csv.DictWriter(f, fieldnames=list(result[0]))
+        wr.writeheader()
+        wr.writerows(result)
+    counts = Counter(r["subject"] for r in result)
+    print(f"{tag}: sampled {len(result)} from {len(rows)} paired images, per subject {dict(counts)}")
+    return result
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--archive", required=True)

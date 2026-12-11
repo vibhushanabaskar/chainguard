@@ -1,0 +1,1 @@
+# ForwardChain v2 rejects (D14): pool file names to skip, one per line. Filled in from the notebook 03 contact sheets.

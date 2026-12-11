@@ -194,3 +194,34 @@ novelty wording must shift to real, measured sharing chains + calibrated simulat
   the same name (partial folder match), so the rule was made strict: the generator folder must agree.
 - Pending: run notebook 02; check the dry-run pairing rate; record per-category counts in `docs/data.md`.
 - Progress report 2 for the guide updated to describe the subset.
+
+## 2026-12-11: Notebook 01 run, first real-image drift check, ForwardChain v1 rejected (D14)
+
+**Notebook 02 (TrueFake paired subset), in progress.** Resumed after a Colab disconnect (finished categories are
+skipped). Done so far: FLUX.1, SD 1.5 (2.24 GB), SD 2 (5.07 GB), SD 3 (8.02 GB): each 5,000 of 40,000 originals kept,
+each paired on all three platforms (Facebook 5,000, Telegram 5,000, Twitter 5,000); the other 35,000 per archive were
+never shared. The subset is smaller than the ~95 GB estimate.
+
+**Notebook 01.** Archive structure confirmed (`PreSocial/Fake/<gen>/<subject>/NNNNN.png`,
+`<Platform>/Fake/<gen>/<subject>/NNNNN.jpg`, RRDataset `train|val/real|ai`). Pool, 300-image selection (HEIC own photos
+needed `pillow-heif`, fixed in f47c2b9), dev sample (0.44 GB) and pool were copied to Drive.
+
+**First drift check on real pool images (32 images, PLACEHOLDER profiles; indicative, not a paper result).**
+PSNR vs original (dB):
+
+| hop | WhatsApp re-send | mixed | screenshot |
+|-----|------------------|-------|------------|
+| 1   | 31.68 | 31.68 | 31.68 |
+| 5   | 30.89 | 29.85 | 24.82 |
+| 10  | 30.40 | 29.07 | 22.94 |
+
+Hop-to-hop PSNR for WhatsApp re-send is 48-51 dB after hop 1 (copies almost identical), so the plateau seen on
+synthetic images holds on real photos; screenshot chains keep losing information.
+
+**Problem found and fixed: ForwardChain v1 rejected.** Contact sheets showed all fakes were animals (first subject
+folder of each archive) and many real images showed identifiable people. Redone as v2 (D14): content-matched
+subjects (landscapes + general), StyleGAN dropped, larger pools + rejects list. New sampler `sample_from_paired`
+(test: even split over subjects, byte-exact, reproducible); suite 29 passed.
+
+**Paper section.** Datasets (ForwardChain composition; the subject-confound check is worth one sentence);
+Analysis (plateau vs screenshot decay, once measured profiles replace the placeholders).
