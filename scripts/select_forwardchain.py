@@ -22,6 +22,12 @@ import pandas as pd
 import yaml
 from PIL import Image
 
+try:  # iPhone photos are often .heic; Pillow needs this plugin to read them
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
+
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 CHAIN_HOPS = {
     "wa_resend": ["whatsapp"] * 5,
