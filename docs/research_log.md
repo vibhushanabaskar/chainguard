@@ -225,3 +225,10 @@ subjects (landscapes + general), StyleGAN dropped, larger pools + rejects list. 
 
 **Paper section.** Datasets (ForwardChain composition; the subject-confound check is worth one sentence);
 Analysis (plateau vs screenshot decay, once measured profiles replace the placeholders).
+
+## 2026-12-14: TrueFake paired subset complete (D13)
+
+All 10 categories done: 60,000 pre-share originals (95.2 GB), every one paired on Facebook, Telegram and Twitter
+(60,000 each). Per category: 5,000 for each of the 8 generators, 10,000 each for FFHQ and FORLAB. This matches the
+TrueFake paper (20k real, 25k DM, 15k GAN shared). Total footprint with the shared archives: 121.2 GB.
+Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-share test).

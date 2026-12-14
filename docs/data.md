@@ -48,9 +48,25 @@ Feeds the paper's Datasets section.
 - Method per file (gdown or server-side API copy) and MD5s: `raw/truefake/_downloaded.json`.
 - The 3 shared sets are small (26 GB in total) compared with the pre-social partitions (668 GB).
 - **Used subset (D13):** the 3 shared sets + the 60k pre-share originals they came from, extracted by
-  `notebooks/02_truefake_paired_subset.ipynb` to `shards/truefake_paired/`. Status 2026-12-11: running; FLUX.1, SD 1.5,
-  SD 2, SD 3 done (5,000 kept of 40,000 each, all paired on 3 platforms). Prompt subjects (paper Sec. III): DM images
-  are split equally into animals / faces / landscapes / general; GAN images are faces only.
+  `notebooks/02_truefake_paired_subset.ipynb` to `shards/truefake_paired/`. Status: **done** (2026-12-11/14). All 60,000 originals paired, each on all 3 platforms (180,000 shared images):
+
+  | Category | Originals kept | Facebook | Telegram | Twitter | GB |
+  |----------|---------------:|---------:|---------:|--------:|---:|
+  | Fake FLUX.1 | 5,000 | 5,000 | 5,000 | 5,000 | 6.63 |
+  | Fake SD 1.5 | 5,000 | 5,000 | 5,000 | 5,000 | 2.24 |
+  | Fake SD 2 | 5,000 | 5,000 | 5,000 | 5,000 | 5.07 |
+  | Fake SD 3 | 5,000 | 5,000 | 5,000 | 5,000 | 8.02 |
+  | Fake SDXL | 5,000 | 5,000 | 5,000 | 5,000 | 7.43 |
+  | Fake StyleGAN | 5,000 | 5,000 | 5,000 | 5,000 | 8.02 |
+  | Fake StyleGAN2 | 5,000 | 5,000 | 5,000 | 5,000 | 6.66 |
+  | Fake StyleGAN3 | 5,000 | 5,000 | 5,000 | 5,000 | 6.98 |
+  | Real FFHQ | 10,000 | 10,000 | 10,000 | 10,000 | 13.66 |
+  | Real FORLAB | 10,000 | 10,000 | 10,000 | 10,000 | 30.50 |
+  | **Total** | **60,000** | 60,000 | 60,000 | 60,000 | **95.2** |
+
+  Subset on Drive: 95.2 GB originals + 26.0 GB shared archives = 121.2 GB (vs 694 GB full). Matches the paper's
+  numbers exactly (20k real + 25k DM + 15k GAN shared). Summary: `shards/truefake_paired/summary.json`.
+  Prompt subjects (paper Sec. III): DM images are split equally into animals / faces / landscapes / general; GAN images are faces only.
 - **Exclusion rule (D14):** the TrueFake originals used in ForwardChain (`source_member` in its manifest) and their
   shared copies are removed from training and validation.
 
