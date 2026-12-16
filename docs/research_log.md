@@ -232,3 +232,10 @@ All 10 categories done: 60,000 pre-share originals (95.2 GB), every one paired o
 (60,000 each). Per category: 5,000 for each of the 8 generators, 10,000 each for FFHQ and FORLAB. This matches the
 TrueFake paper (20k real, 25k DM, 15k GAN shared). Total footprint with the shared archives: 121.2 GB.
 Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-share test).
+
+## 2026-12-16: ForwardChain v2 rejects list (D14)
+- Reviewed the notebook 03 contact sheets of the v2 pool (FORLAB 150, RRDataset real 200, SD1.5 80, SD2 80, FLUX.1 / SDXL / SD3 60 each).
+- Real side: removed images with identifiable people or children, public figures and political events, war or disaster scenes, visible text or logos, and near-black frames.
+- Fake side: the "general" prompts often have a person as the main subject. Since the remaining real images contain no such scenes, these were removed too. That way people are not a cue that separates fake from real, and both sides cover landscapes, nature, food, objects and interiors.
+- Kept after review: FORLAB 69, RRDataset 59, SD1.5 55, SD2 59, FLUX.1 42, SDXL 43, SD3 42. All are above the per-tag quotas in configs/forwardchain.yaml.
+- List: configs/forwardchain_rejects.txt. Feeds: Data section (ForwardChain construction).
