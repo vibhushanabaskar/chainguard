@@ -12,13 +12,14 @@ The paper's dataset section is written from this file and from the `chain.yaml` 
 |-------|-------|--------|
 | Real, dataset photos | 100 | TrueFake FORLAB (50), RRDataset original real (50) |
 | Real, our own camera photos | 50 | Taken with our phones, full resolution |
-| Fake, older generators | 75 | TrueFake: SD 1.5, SD 2, StyleGAN2 (25 each) |
+| Fake, older generators | 75 | TrueFake: SD 1.5 (38), SD 2 (37) |
 | Fake, newer generators | 75 | TrueFake: FLUX.1, SDXL, SD3 (25 each) |
 
-(Composition in `configs/forwardchain.yaml`; reasons for the sources in decision D11.)
+(Composition in `configs/forwardchain.yaml`; reasons for the sources in decisions D11 and D14. Fakes come from the
+landscape and general prompts of the paired TrueFake subset; StyleGAN was dropped because it only makes faces.)
 
-- `notebooks/01_sample_data.ipynb` samples a candidate pool (2x each quota) from the archives and makes contact sheets
-  for a visual check; rejected images go in `forwardchain/pool/rejects.txt`.
+- `notebooks/03_forwardchain_selection_v2.ipynb` samples a candidate pool (about 2-4x each quota) and makes contact
+  sheets for a visual check; rejected images go in `configs/forwardchain_rejects.txt`.
 - `scripts/select_forwardchain.py` then picks the final 250 dataset images + the 50 own photos, writes
   `originals/fc_0001… fc_0300` (byte copies, never re-encoded), `manifest.csv` (label, source, size, split, chain
   membership), `to_phone/<chain>/` (exactly the images to forward in each chain) and a `chain.yaml` per chain.
