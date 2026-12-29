@@ -285,3 +285,20 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - Copies received on the iPhone are q93 with EXIF added. This looks like the iPhone re-saving the image when it goes into Photos, or when it is exported for upload. The upload method still has to be confirmed.
   - Hop 3 (q91, a non-standard table) differs from hops 1 and 5 (q75, the standard table), even though all three went A->B. This is to be explained; one possibility is that WhatsApp chooses the quality from the input file.
 - Feeds: Method (simulator platform profile, WhatsApp), Results (per-hop table), and the "known risk" discussion (no plateau in re-encoding; whether the images themselves keep changing will be measured by PSNR between hops).
+
+## 2026-12-29: mixed chain complete and verified
+- Notebook 04 on mixed: 100 files in each of the 5 hops, ALL HOPS CLEAN, and every file matched its original with no manual checks needed.
+- Measurements (results/platform/mixed_per_hop.csv on Drive):
+
+  hop  app        received on  max side (max)  JPEG quality  IJG table error  subsampling  EXIF kept  median bytes
+  1    WhatsApp   B vivo       1280            75            0.00             4:2:0        no         114.3 KB
+  2    Instagram  A iPhone     1280            93            1.11             4:4:4        yes        163.4 KB
+  3    Telegram   B vivo       1280            72            0.00             4:2:0        no         76.4 KB
+  4    WhatsApp   A iPhone     1280            93            1.11             4:2:0        yes        107.1 KB
+  5    Telegram   B vivo       1280            72            0.00             4:2:0        no         75.9 KB
+
+- Readings:
+  - Every hop re-encodes, and all three apps limit the longest side to 1280 px here.
+  - On the vivo: WhatsApp is q75 and Telegram q72, both with standard IJG tables and 4:2:0.
+  - Every copy received on the iPhone, whichever app sent it (WhatsApp in wa_resend hops 2 and 4, Instagram and WhatsApp here), has the same signature: q93, the same non-standard table (error 1.11) and EXIF added. So this comes from the iPhone's save or export step, not from the app.
+  - Consequence: the platform profiles of the simulator are calibrated from the copies received on the Android phone. The iPhone save step is recorded as a separate, real-world step: "save to the iOS gallery" re-encodes at about q93. Instagram's 4:4:4 survived that step, so the iPhone re-encode keeps the incoming chroma subsampling.
