@@ -263,3 +263,25 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
 - New unit test: plain-sky images after 5 re-encodes, plus an identical pair of originals.
 - Notebook 04 step 1b now uses the same one-to-one matcher. It reports repeated uploads (identical copies beyond the number of identical originals), missing originals and unclear files for every hop.
 - Real upload problem left: hop 5 has about 54 files uploaded twice (a run of consecutive WA numbers with "(1)") and about 53 images not uploaded. This is being fixed from the receiving phone.
+
+## 2026-12-29: wa_resend complete and verified (first real platform measurements)
+- Phones: A = iPhone 12 Pro Max, B = vivo (Android). Hops alternate A->B (1, 3, 5) and B->A (2, 4). WhatsApp Standard quality, save and re-send.
+- Notebook 04 (commit d5d7bc8):
+  - all 5 hops have 300 files;
+  - nothing repeated and nothing missing;
+  - every received file matched its original, with no manual checks needed.
+- The checker briefly flagged 3 "unclear" files in hops 2 and 4. These were the iPhone copies of the two identical own photos (fc_0259/0260, fc_0261/0262), which, unlike on Android, are not byte-identical after saving on the iPhone. Step 1b now matches against every original, so these are no longer flagged.
+- Measurements per hop (results/platform/wa_resend_per_hop.csv on Drive):
+
+  hop  received on    max side (max)  JPEG quality  IJG table error  subsampling  EXIF kept  median bytes
+  1    B vivo         1280            75            0.00             4:2:0        no         117.7 KB
+  2    A iPhone       1280            93            1.11             4:2:0        yes        157.5 KB
+  3    B vivo         1280            91            3.52             4:2:0        no         123.8 KB
+  4    A iPhone       1280            93            1.11             4:2:0        yes        161.3 KB
+  5    B vivo         1280            75            0.00             4:2:0        no         116.2 KB
+
+- Readings:
+  - WhatsApp Standard limits the longest side to 1280 px. It re-encodes at every hop (no file unchanged from the previous hop) and always uses 4:2:0.
+  - Copies received on the iPhone are q93 with EXIF added. This looks like the iPhone re-saving the image when it goes into Photos, or when it is exported for upload. The upload method still has to be confirmed.
+  - Hop 3 (q91, a non-standard table) differs from hops 1 and 5 (q75, the standard table), even though all three went A->B. This is to be explained; one possibility is that WhatsApp chooses the quality from the input file.
+- Feeds: Method (simulator platform profile, WhatsApp), Results (per-hop table), and the "known risk" discussion (no plateau in re-encoding; whether the images themselves keep changing will be measured by PSNR between hops).
