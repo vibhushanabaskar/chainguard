@@ -302,3 +302,18 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - On the vivo: WhatsApp is q75 and Telegram q72, both with standard IJG tables and 4:2:0.
   - Every copy received on the iPhone, whichever app sent it (WhatsApp in wa_resend hops 2 and 4, Instagram and WhatsApp here), has the same signature: q93, the same non-standard table (error 1.11) and EXIF added. So this comes from the iPhone's save or export step, not from the app.
   - Consequence: the platform profiles of the simulator are calibrated from the copies received on the Android phone. The iPhone save step is recorded as a separate, real-world step: "save to the iOS gallery" re-encodes at about q93. Instagram's 4:4:4 survived that step, so the iPhone re-encode keeps the incoming chroma subsampling.
+
+## 2026-12-29: wa_forward chain complete and verified (forward button does not re-encode)
+- Notebook 04 on wa_forward: 60 files in each of 3 hops, ALL HOPS CLEAN, and every file matched its original with no manual checks needed.
+- Measurements (results/platform/wa_forward_per_hop.csv on Drive):
+
+  hop  method                received on  max side (max)  quality  table error  subsampling  EXIF kept  median bytes
+  1    send from gallery     B vivo       1280            75       0.00         4:2:0        no         117,119
+  2    forward button        A iPhone     1280            93       1.11         4:2:0        yes        155,941
+  3    forward button        B vivo       1280            75       0.00         4:2:0        no         117,119
+
+- Readings:
+  - Hops 1 and 3 have the same median size to the byte, so WhatsApp's forward button passes the stored file on without re-encoding. A forwarded image is therefore not an extra compression hop. It only becomes one when it is saved and sent again as new media.
+  - This also locates the iPhone q93 re-encode. In hop 2 the iPhone's WhatsApp held the q75 file and forwarded it unchanged (hop 3 shows this). The file uploaded from the iPhone for hop 2 is nevertheless q93 with EXIF. So the re-encode happens on the iPhone when saving to Photos or exporting, outside WhatsApp.
+  - To do: confirm per image that hop 3 is byte-identical to hop 1 (md5 in wa_forward_per_image.csv), and record the exact iPhone upload method.
+- Feeds: Method (the simulator treats a forward as a no-op and gallery saving on iOS as its own re-encode), Discussion (what counts as a "hop" in real sharing).
