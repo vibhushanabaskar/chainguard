@@ -81,3 +81,6 @@ Feeds the paper's Datasets section.
   upload/copy limit (~750 GB/day). The remaining ~550 GB needs about one more day. The cell now backs off on
   short-term limits and stops cleanly after 3 consecutive limit errors instead of trying every file.
 - Account storage reported by the Drive API: 5.50 TB limit, 0.86 TB used at the start of the run.
+
+
+ForwardChain duplicates: fc_0260 and fc_0262 are byte-identical copies of fc_0259 and fc_0261 (own photos added twice). They are kept on disk but counted once in every result, giving 298 distinct images (148 real, of which 48 own; 150 fake).

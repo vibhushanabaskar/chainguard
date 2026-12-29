@@ -251,3 +251,15 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - a plain verdict per hop: missing files, files that are not JPEG, or a WhatsApp max side over 2560 px (HD used by mistake);
   - side-by-side views of doubtful matches.
 - Results are saved to Drive under results/platform/. Feeds: Data (ForwardChain), Method (simulator calibration).
+
+## 2026-12-29: wa_resend hops 1-5 uploaded; matcher fix for plain-sky photos; two duplicate own photos
+- All 5 hops of wa_resend were uploaded (300 files per hop).
+- The first upload check flagged the same 5-7 images as missing in every hop, together with about 2 "repeated" and 3-5 "unclear" files. A pattern repeated identically across hops points to the checker rather than to upload mistakes. Two causes:
+  1. Duplicate own photos. fc_0260 and fc_0262 are byte-identical to fc_0259 and fc_0261: the same photo was put in own_photos twice. Their WhatsApp copies are identical too.
+     Decision: keep the files (re-forwarding two replacements through every chain is not worth it), but count each pair once in all per-hop results. ForwardChain therefore has 298 distinct images: 148 real (48 own) and 150 fake.
+  2. Trimming on plain photos. The matcher trimmed "flat" borders before fingerprinting; this is meant to remove screenshot bars. On photos with large plain areas (plain sky: fc_0163, fc_0070; a flat wall: fc_0083) it cut into the picture, and the cut differed between the original and the compressed copy. Two flat-plain landscapes (fc_0136, fc_0167) were close to other images in the set and got mixed up as a result.
+     Fix: originals are never trimmed, and received copies are trimmed only from the first screenshot hop onward (read from chain.yaml). The margin now ignores byte-identical originals.
+- Check on the real originals: 270 of the 300 (the HEIC files can't be read on the laptop) were re-encoded 5 times (max side 1600, JPEG q72) and matched again. All were matched correctly, apart from the identical pair, whose swap is harmless. Lowest score 0.998, smallest margin 0.072, no manual checks needed.
+- New unit test: plain-sky images after 5 re-encodes, plus an identical pair of originals.
+- Notebook 04 step 1b now uses the same one-to-one matcher. It reports repeated uploads (identical copies beyond the number of identical originals), missing originals and unclear files for every hop.
+- Real upload problem left: hop 5 has about 54 files uploaded twice (a run of consecutive WA numbers with "(1)") and about 53 images not uploaded. This is being fixed from the receiving phone.

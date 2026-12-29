@@ -41,12 +41,18 @@ def main() -> None:
     if not originals or not hops:
         sys.exit(f"nothing to match: {len(originals)} originals, {len(hops)} hop folders")
 
+    ops = {}
+    if (chain_dir / "chain.yaml").exists():
+        import yaml
+        ops = {int(h["hop"]): h["op"] for h in yaml.safe_load((chain_dir / "chain.yaml").read_text(encoding="utf-8"))["hops"]}
     rows = []
     for hop_dir in hops:
+        k = int(hop_dir.name[3:])
+        trim = any(ops.get(j) == "screenshot" for j in range(1, k + 1))  # bars stay in every copy after a screenshot
         received = list_images(hop_dir)
         if not received:
             print(f"{hop_dir.name}: empty"); continue
-        res = match(originals, received)
+        res = match(originals, received, trim_received=trim)
         for r in res:
             rows.append({"chain": args.chain, "hop": int(hop_dir.name[3:]), **r})
         n_check = sum(r["needs_check"] for r in res)

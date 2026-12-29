@@ -75,15 +75,19 @@ def trim_box(a: np.ndarray, tol: float = 4.0, frac: float = 0.85, min_keep: floa
     return r0, r1, c0, c1
 
 
-def fingerprint(path: str | Path, size: int = 32) -> np.ndarray:
+def fingerprint(path: str | Path, size: int = 32, trim: bool = True) -> np.ndarray:
+    """trim=True removes screenshot bars / letterboxing first. Use it only for copies that went through a
+    screenshot: on normal photos with large plain areas (sky, a wall) trimming can cut into the picture itself,
+    and compression noise makes that cut differ between the original and the received copy."""
     with Image.open(path) as im:
         # Phones store many photos sideways with an EXIF orientation tag; apps apply the rotation when sending,
         # so compare upright pixels on both sides.
         im = ImageOps.exif_transpose(im).convert("RGB")
         im.thumbnail((512, 512))
         rgb = np.asarray(im, dtype=np.float32)
-    r0, r1, c0, c1 = trim_box(rgb.mean(axis=2))
-    rgb = rgb[r0:r1, c0:c1]
+    if trim:
+        r0, r1, c0, c1 = trim_box(rgb.mean(axis=2))
+        rgb = rgb[r0:r1, c0:c1]
     gray = rgb.mean(axis=2)
     g = np.asarray(Image.fromarray(gray.astype(np.uint8)).resize((size, size), Image.BILINEAR), dtype=np.float32).ravel()
     c = np.asarray(Image.fromarray(rgb.astype(np.uint8)).resize((4, 4), Image.BILINEAR), dtype=np.float32).ravel()
@@ -93,16 +97,20 @@ def fingerprint(path: str | Path, size: int = 32) -> np.ndarray:
     return v / (np.linalg.norm(v) + 1e-9)
 
 
-def match(originals: list[Path], received: list[Path], min_score: float = 0.85, min_margin: float = 0.05) -> list[dict]:
-    """Assign each received file to one original. Returns one dict per received file."""
-    A = np.stack([fingerprint(p) for p in originals])
-    B = np.stack([fingerprint(p) for p in received])
+def match(originals: list[Path], received: list[Path], min_score: float = 0.85, min_margin: float = 0.05,
+          trim_received: bool = False) -> list[dict]:
+    """Assign each received file to one original (one-to-one). Returns one dict per received file.
+    Originals are never trimmed (they have no bars); set trim_received=True for hops after a screenshot.
+    Byte-identical originals are treated as one picture when computing the margin."""
+    A = np.stack([fingerprint(p, trim=False) for p in originals])
+    B = np.stack([fingerprint(p, trim=trim_received) for p in received])
     S = B @ A.T  # received x originals
+    same = (A @ A.T) > 0.9999  # identical originals
     r_idx, o_idx = linear_sum_assignment(-S)
     out = []
     for r, o in zip(r_idx, o_idx):
-        row = np.sort(S[r])[::-1]
-        second = row[1] if len(row) > 1 else -1.0
+        others = S[r][~same[o]]
+        second = others.max() if len(others) else -1.0
         score = float(S[r, o])
         margin = score - float(second)
         out.append({
