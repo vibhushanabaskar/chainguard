@@ -317,3 +317,16 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - This also locates the iPhone q93 re-encode. In hop 2 the iPhone's WhatsApp held the q75 file and forwarded it unchanged (hop 3 shows this). The file uploaded from the iPhone for hop 2 is nevertheless q93 with EXIF. So the re-encode happens on the iPhone when saving to Photos or exporting, outside WhatsApp.
   - To do: confirm per image that hop 3 is byte-identical to hop 1 (md5 in wa_forward_per_image.csv), and record the exact iPhone upload method.
 - Feeds: Method (the simulator treats a forward as a no-op and gallery saving on iOS as its own re-encode), Discussion (what counts as a "hop" in real sharing).
+
+## 2026-12-30: screenshot chain uploaded; matcher handles screenshots of plain and dark photos
+- Screenshot chain (vivo screenshot at hop 2, iPhone screenshot at hop 4, WhatsApp between them): 60 files in each of the 5 hops, nothing repeated or missing.
+- The checker flagged the same 8 images as unclear in hops 2-5 (fc_0018, 0049, 0055, 0070, 0107, 0143, 0212, 0269), always paired with the correct original but with a low score (0.04-0.95). A visual check showed every screenshot was the right picture.
+  - Cause: trim_box removes flat rows and columns to find the picture inside the black screen. Along with the bars, it also removed plain sky (the wheat field, the sunset city, the river) and dark picture areas (the window frame, the night street, the dark room).
+  - Fix: for hops after a screenshot, the matcher also compares fit_crops. These are the boxes where an original of a given aspect ratio sits when a gallery shows it full screen: fitted to the screen and centred, at scales 0.8-1.0 (a screenshot of a screenshot is a little smaller) and with shifts of up to 8% along the free axis. They are taken from a 320-px copy of the screenshot (about 1 s per file). The score is the higher of the trimmed and the fitted comparison. This does not depend on finding the picture's edges.
+- Test on the 52 non-HEIC originals of the real screenshot chain, with the chain simulated: WhatsApp 1280/q75, vivo screenshot 1080x2408 JPEG q100, WhatsApp 1600/q93, iPhone screenshot 1284x2778 PNG, WhatsApp 1280/q75. All hops were matched correctly with no manual checks. The lowest score was 0.944 and the smallest margin 0.087.
+- Notebook 04 step 1b now uses the matcher's own doubtful rule (score < 0.85 or margin < 0.05) instead of a fixed 0.95.
+- Measured in the real chain (results/platform/screenshot_per_hop.csv):
+  - vivo screenshot: JPEG q100, 1080x2408 (max side 2408), EXIF present.
+  - WhatsApp on the iPhone side: max side 1600 for these tall images.
+  - iPhone screenshot: PNG, max side 2778 (1284x2778).
+  - WhatsApp to the vivo: 1280 px max side, q75.

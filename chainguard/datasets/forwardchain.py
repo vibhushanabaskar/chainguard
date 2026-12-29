@@ -75,19 +75,16 @@ def trim_box(a: np.ndarray, tol: float = 4.0, frac: float = 0.85, min_keep: floa
     return r0, r1, c0, c1
 
 
-def fingerprint(path: str | Path, size: int = 32, trim: bool = True) -> np.ndarray:
-    """trim=True removes screenshot bars / letterboxing first. Use it only for copies that went through a
-    screenshot: on normal photos with large plain areas (sky, a wall) trimming can cut into the picture itself,
-    and compression noise makes that cut differ between the original and the received copy."""
+def _load(path: str | Path, max_side: int = 512) -> np.ndarray:
     with Image.open(path) as im:
         # Phones store many photos sideways with an EXIF orientation tag; apps apply the rotation when sending,
         # so compare upright pixels on both sides.
         im = ImageOps.exif_transpose(im).convert("RGB")
-        im.thumbnail((512, 512))
-        rgb = np.asarray(im, dtype=np.float32)
-    if trim:
-        r0, r1, c0, c1 = trim_box(rgb.mean(axis=2))
-        rgb = rgb[r0:r1, c0:c1]
+        im.thumbnail((max_side, max_side))
+        return np.asarray(im, dtype=np.float32)
+
+
+def _fp(rgb: np.ndarray, size: int = 32) -> np.ndarray:
     gray = rgb.mean(axis=2)
     g = np.asarray(Image.fromarray(gray.astype(np.uint8)).resize((size, size), Image.BILINEAR), dtype=np.float32).ravel()
     c = np.asarray(Image.fromarray(rgb.astype(np.uint8)).resize((4, 4), Image.BILINEAR), dtype=np.float32).ravel()
@@ -97,14 +94,55 @@ def fingerprint(path: str | Path, size: int = 32, trim: bool = True) -> np.ndarr
     return v / (np.linalg.norm(v) + 1e-9)
 
 
+def fingerprint(path: str | Path, size: int = 32, trim: bool = True) -> np.ndarray:
+    """trim=True removes screenshot bars / letterboxing first. On photos with large plain or dark areas
+    (sky, a wall, a night scene) trimming can cut into the picture itself, so originals are never trimmed and
+    screenshots are additionally compared with fit_crops (see match)."""
+    rgb = _load(path)
+    if trim:
+        r0, r1, c0, c1 = trim_box(rgb.mean(axis=2))
+        rgb = rgb[r0:r1, c0:c1]
+    return _fp(rgb, size)
+
+
+def fit_crops(rgb: np.ndarray, aspect: float, scales=(1.0, 0.95, 0.9, 0.85, 0.8),
+              shifts=tuple(np.linspace(-0.08, 0.08, 9))):
+    """Crops of a screenshot where a picture of the given aspect ratio (w/h) would sit if a gallery shows it
+    full screen: fitted to the screen, centred, at a few scales (a screenshot of a screenshot is a bit smaller)
+    and small shifts along the free axis (status bar, viewer offsets). Works however plain or dark the picture is,
+    because it does not look for the picture's edges."""
+    H, W = rgb.shape[:2]
+    for sc in scales:
+        if W / H < aspect:                       # width-limited (landscape/square picture on a portrait screen)
+            w = W * sc; h = w / aspect; free = "y"
+        else:
+            h = H * sc; w = h * aspect; free = "x"
+        for d in shifts:
+            x = (W - w) / 2 + (d * W if free == "x" else 0)
+            y = (H - h) / 2 + (d * H if free == "y" else 0)
+            x0, y0 = int(round(max(0, x))), int(round(max(0, y)))
+            x1, y1 = int(round(min(W, x0 + w))), int(round(min(H, y0 + h)))
+            if x1 - x0 >= 8 and y1 - y0 >= 8:
+                yield rgb[y0:y1, x0:x1]
+
+
 def match(originals: list[Path], received: list[Path], min_score: float = 0.85, min_margin: float = 0.05,
           trim_received: bool = False) -> list[dict]:
     """Assign each received file to one original (one-to-one). Returns one dict per received file.
     Originals are never trimmed (they have no bars); set trim_received=True for hops after a screenshot.
     Byte-identical originals are treated as one picture when computing the margin."""
-    A = np.stack([fingerprint(p, trim=False) for p in originals])
+    orig_rgb = [_load(p) for p in originals]
+    A = np.stack([_fp(a) for a in orig_rgb])
     B = np.stack([fingerprint(p, trim=trim_received) for p in received])
     S = B @ A.T  # received x originals
+    if trim_received:  # screenshots: also try the box where each original's shape would sit on the screen
+        aspects = np.round(np.array([a.shape[1] / a.shape[0] for a in orig_rgb]), 2)
+        for r, p in enumerate(received):
+            rgb = _load(p, max_side=320)   # the picture is ~140 px wide here: plenty for a 32x32 fingerprint, and fast
+            for asp in np.unique(aspects):
+                cols = np.where(aspects == asp)[0]
+                F = np.stack([_fp(c) for c in fit_crops(rgb, float(asp))])
+                S[r, cols] = np.maximum(S[r, cols], (F @ A[cols].T).max(axis=0))
     same = (A @ A.T) > 0.9999  # identical originals
     r_idx, o_idx = linear_sum_assignment(-S)
     out = []
