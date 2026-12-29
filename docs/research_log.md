@@ -330,3 +330,15 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - WhatsApp on the iPhone side: max side 1600 for these tall images.
   - iPhone screenshot: PNG, max side 2778 (1284x2778).
   - WhatsApp to the vivo: 1280 px max side, q75.
+
+## 2026-12-30: ForwardChain collection finished; iPhone upload path
+- Screenshot chain re-checked with the fixed matcher (commit 9d86643): ALL HOPS CLEAN, and every hop matched with no manual checks needed. All four chains are now verified, and matched.csv plus the per-hop measurements are on Drive:
+  - wa_resend: 300 images x 5 hops;
+  - mixed: 100 x 5;
+  - wa_forward: 60 x 3;
+  - screenshot: 60 x 5.
+- Upload path from the iPhone: Photos app, select the images, then the Share sheet, then Google Drive. The share sheet exports a new JPEG.
+- This explains the iPhone-side signature: q93, the same non-standard table (error 1.11) and EXIF added, whatever app delivered the image. wa_forward showed that the iPhone's WhatsApp still held the q75 file and forwarded it unchanged, so the q93 copy is made by the export.
+- Consequences:
+  1. The simulator's platform profiles are calibrated only from hops received on the vivo (Android saves the received file byte for byte).
+  2. Copies uploaded from the iPhone carry one extra light re-encode (q93, 4:2:0, or 4:4:4 kept from Instagram) that was not part of the chain itself. The next hop was sent from the Photos copy, not from the exported file, so the chain is unaffected; only the stored copy of hops received on the iPhone is affected. This is reported as a limitation, and per-hop results can also be shown for vivo-received hops only as a check.
