@@ -337,8 +337,9 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - mixed: 100 x 5;
   - wa_forward: 60 x 3;
   - screenshot: 60 x 5.
-- Upload path from the iPhone: Photos app, select the images, then the Share sheet, then Google Drive. The share sheet exports a new JPEG.
-- This explains the iPhone-side signature: q93, the same non-standard table (error 1.11) and EXIF added, whatever app delivered the image. wa_forward showed that the iPhone's WhatsApp still held the q75 file and forwarded it unchanged, so the q93 copy is made by the export.
+- Upload path, the same on both phones: open the gallery app (vivo Gallery / iPhone Photos), select the received images, then the Share sheet, then Google Drive.
+- Android shares the stored file as it is. The vivo copies carry WhatsApp's exact output (q75, standard IJG table, no EXIF), and Telegram's (q72).
+- The iPhone does not. Every copy uploaded from it is q93 with the same non-standard table (error 1.11) and EXIF added, whichever app delivered the image. wa_forward showed that the iPhone's WhatsApp still held the q75 file and forwarded it unchanged, so the q93 re-encode happens in iOS, either when the image is saved into Photos or when Photos exports it to the share sheet. The data cannot yet tell these two apart.
 - Consequences:
-  1. The simulator's platform profiles are calibrated only from hops received on the vivo (Android saves the received file byte for byte).
-  2. Copies uploaded from the iPhone carry one extra light re-encode (q93, 4:2:0, or 4:4:4 kept from Instagram) that was not part of the chain itself. The next hop was sent from the Photos copy, not from the exported file, so the chain is unaffected; only the stored copy of hops received on the iPhone is affected. This is reported as a limitation, and per-hop results can also be shown for vivo-received hops only as a check.
+  1. The simulator's platform profiles are calibrated only from hops received on the vivo.
+  2. Hops received on the iPhone include one extra light iOS re-encode (q93; the chroma subsampling of the incoming file is kept, e.g. 4:4:4 from Instagram). If it happens when saving to Photos, it is part of real sharing (a user who saves and re-sends from an iPhone gets it too), and it is modelled as its own "iOS gallery save" op. If it happens only on export, it affects only the stored copies, not the chain. Either way it is reported, and per-hop results are also shown for vivo-received hops only as a check.
