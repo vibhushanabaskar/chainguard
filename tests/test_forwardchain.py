@@ -77,3 +77,19 @@ def test_matching_simulator_screenshots(tmp_path):
     res = match(list_images(orig_dir), list_images(hop_dir))
     assert all(truth[r["received_file"]] == r["image_id"] for r in res)
     assert sum(r["needs_check"] for r in res) == 0, [r for r in res if r["needs_check"]]
+
+
+def test_match_handles_exif_rotation(tmp_path):
+    """Originals stored sideways with an EXIF orientation tag; the app sends them upright."""
+    orig, recv = tmp_path / "orig", tmp_path / "recv"
+    orig.mkdir(); recv.mkdir()
+    for i in range(6):
+        img = smooth_image(100 + i)
+        exif = Image.Exif(); exif[0x0112] = 6          # "rotate 90 CW to display"
+        img.save(orig / f"fc_{i:04d}.jpg", quality=95, exif=exif)
+        upright = img.transpose(Image.Transpose.ROTATE_270)
+        fake_forward(upright, False).save(recv / f"IMG-WA{(i * 5) % 6:04d}.jpg", quality=70)
+    res = match(list_images(orig), list_images(recv))
+    truth = {f"IMG-WA{(i * 5) % 6:04d}.jpg": f"fc_{i:04d}" for i in range(6)}
+    assert all(truth[r["received_file"]] == r["image_id"] for r in res)
+    assert not any(r["needs_check"] for r in res)

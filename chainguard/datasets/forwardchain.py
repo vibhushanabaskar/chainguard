@@ -20,8 +20,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from scipy.optimize import linear_sum_assignment
+
+try:  # own iPhone photos are .heic
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
 
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 
@@ -71,7 +77,9 @@ def trim_box(a: np.ndarray, tol: float = 4.0, frac: float = 0.85, min_keep: floa
 
 def fingerprint(path: str | Path, size: int = 32) -> np.ndarray:
     with Image.open(path) as im:
-        im = im.convert("RGB")
+        # Phones store many photos sideways with an EXIF orientation tag; apps apply the rotation when sending,
+        # so compare upright pixels on both sides.
+        im = ImageOps.exif_transpose(im).convert("RGB")
         im.thumbnail((512, 512))
         rgb = np.asarray(im, dtype=np.float32)
     r0, r1, c0, c1 = trim_box(rgb.mean(axis=2))

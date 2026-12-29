@@ -239,3 +239,15 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
 - Fake side: the "general" prompts often have a person as the main subject. Since the remaining real images contain no such scenes, these were removed too. That way people are not a cue that separates fake from real, and both sides cover landscapes, nature, food, objects and interiors.
 - Kept after review: FORLAB 69, RRDataset 59, SD1.5 55, SD2 59, FLUX.1 42, SDXL 43, SD3 42. All are above the per-tag quotas in configs/forwardchain.yaml.
 - List: configs/forwardchain_rejects.txt. Feeds: Data section (ForwardChain construction).
+
+## 2026-12-29: ForwardChain forwarding started; per-hop check notebook
+- wa_resend hop 1 done (phone A to phone B, WhatsApp, Standard quality), all 300 images uploaded to chains/wa_resend/hop1/.
+- Matcher fixes before the first real check:
+  - Own iPhone photos (.heic) are now readable when matching and measuring (pillow-heif).
+  - Photos stored sideways with an EXIF orientation tag are rotated upright before fingerprinting. Apps apply the rotation when they send, so without this the matcher would compare a rotated copy with an unrotated original. A unit test covers it.
+  - Each chain is matched only against the originals sent in that chain (manifest in_<chain> column). This matters for the 60- and 100-image chains.
+- notebooks/04_check_chain.ipynb runs, for one chain:
+  - a file count per hop, the matching and the measurement;
+  - a plain verdict per hop: missing files, files that are not JPEG, or a WhatsApp max side over 2560 px (HD used by mistake);
+  - side-by-side views of doubtful matches.
+- Results are saved to Drive under results/platform/. Feeds: Data (ForwardChain), Method (simulator calibration).

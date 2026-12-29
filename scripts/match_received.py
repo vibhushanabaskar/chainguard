@@ -26,6 +26,15 @@ def main() -> None:
 
     root = Path(args.root)
     originals = list_images(root / "originals")
+    man = root / "manifest.csv"
+    if man.exists():  # match only against the images that were sent in this chain
+        with open(man, encoding="utf-8") as f:
+            rows_m = list(csv.DictReader(f))
+        col = f"in_{args.chain}"
+        if rows_m and col in rows_m[0]:
+            keep = {r["orig_file"] for r in rows_m if r[col] == "True"}
+            originals = [p for p in originals if p.name in keep]
+            print(f"{args.chain}: matching against {len(originals)} originals sent in this chain")
     chain_dir = root / "chains" / args.chain
     hops = sorted((d for d in chain_dir.iterdir() if d.is_dir() and re.fullmatch(r"hop\d+", d.name)),
                   key=lambda d: int(d.name[3:]))

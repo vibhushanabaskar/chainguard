@@ -14,6 +14,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, JpegImagePlugin
 
+try:  # own iPhone photos (hop 0) are .heic
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
+
 # IJG standard tables (ITU T.81 Annex K), natural (row-major) order.
 STD_LUMA = np.array([
     16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55,
