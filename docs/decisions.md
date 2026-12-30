@@ -27,6 +27,7 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D20 | 2026-12-30 | Format equalisation of training originals (resize + JPEG with label-independent probability) | Experimental setup (training data) |
 | D21 | 2026-12-30 | Training protocol: on-the-fly calibrated trajectories, 3 views per original, grid-aligned crops | Experimental setup (training) |
 | D22 | 2026-12-30 | Test every method with its final checkpoint (fixed budget); validation only monitors | Experimental setup |
+| D23 | 2026-12-30 | Seeds and ablation set: 3 seeds of ChainGuard; no CTT, beta 0, no hop head, calibrated cls-only | Experiments (ablations) |
 
 ---
 
@@ -302,3 +303,24 @@ The result is hop 0. Validation uses the same preparation with fixed seeds.
 **Alternatives.**
 - Select on TrueFake validation. Rejected: saturated, so selection would be noise.
 - Select on ForwardChain calibration images. Rejected: only 100 images, already used to fit the simulator, and too close to the test set's distribution, which would invite selection bias.
+
+## D23 (2026-12-30): Seeds and ablation runs
+
+**Choice.** All runs use the same data, simulator, budget (5 epochs, batch 32 trajectories × 3 views) and test protocol (D22). Only the named part changes:
+
+| run | change from ChainGuard |
+|---|---|
+| chainguard s0, s1, s2 | none (seed only) |
+| noctt | Compression-Trace Tokens removed (hop head and FiLM read CLIP features only) |
+| beta0 | consistency loss removed (beta = 0) |
+| nohop | hop head and FiLM removed. CTT then has no path to the classifier, so it is off too |
+| calibcls (baseline 8) | classification loss only: no CTT, hop head, FiLM or consistency loss |
+
+**Why this set.**
+- Each ablation removes one claimed contribution, so its effect is read directly against ChainGuard s0-s2.
+- calibcls isolates what the calibrated trajectories alone give, against everything ChainGuard adds on top.
+- Ablations run with one seed (s0). Their gap is compared with the seed spread of ChainGuard (3 seeds), and differences smaller than that spread are not claimed.
+
+**Not yet run.** CTT feeding only the hop head (ctt_to_film false), other beta values, and the baselines with generic chains or JPEG+blur. These come after this set, if time allows.
+
+**Also changed.** For trained checkpoints, the test now saves the expected hop and screenshot probability with every score. These are used to study a hop-aware decision threshold without retraining.

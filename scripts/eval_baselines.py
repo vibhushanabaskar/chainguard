@@ -67,12 +67,19 @@ def copies_for(m, root: Path, recv: dict, cfg: SimulatorConfig, K: int, seed: in
 
 
 @torch.no_grad()
-def score(models: dict, img, device) -> dict:
+def score(models: dict, img, device, extras: dict | None = None) -> dict:
+    """Score per model; for trained ChainGuard checkpoints also fills extras[name] = {hop_pred, shot_prob}."""
     out = {}
     for name, mdl in models.items():
         x = mdl.preprocess(img)[None].to(device)
         with torch.autocast(device_type=device.split(":")[0], dtype=torch.float16, enabled=device.startswith("cuda")):
-            out[name] = float(mdl(x).float().item())
+            if hasattr(mdl, "predict"):
+                logit, ex = mdl.predict(x)
+                if extras is not None:
+                    extras[name] = {k: float(v.float().item()) for k, v in ex.items()}
+            else:
+                logit = mdl(x)
+            out[name] = float(logit.float().item())
     return out
 
 
@@ -117,7 +124,7 @@ def main() -> None:
     ap.add_argument("--weights", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--detectors", nargs="*", default=list(DETECTORS))
-    ap.add_argument("--checkpoints", nargs="*", default=[], help="name=path of train.py checkpoints (best.pt)")
+    ap.add_argument("--checkpoints", nargs="*", default=[], help="name=path of train.py checkpoints (final.pt)")
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--max", type=int, default=None)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -163,10 +170,11 @@ def main() -> None:
     rows, t0 = [], time.time()
     for i, m in enumerate(test.itertuples()):
         for src, chain, hop, img in copies_for(m, root, recv, cfg, a.k, a.seed):
-            for d, v in score(models, img, a.device).items():
+            ex = {}
+            for d, v in score(models, img, a.device, ex).items():
                 rows.append({"detector": d, "source": src, "chain": chain, "hop": hop, "image_id": m.image_id,
                              "label": m.label, "label01": int(m.label == "fake"), "group": m.group,
-                             "src_tag": m.source, "score": v})
+                             "src_tag": m.source, "score": v, **ex.get(d, {})})
         if (i + 1) % 10 == 0:
             print(f"  {i + 1}/{len(test)} images, {time.time() - t0:.0f}s", flush=True)
     sc = pd.DataFrame(rows)

@@ -126,3 +126,26 @@ def test_forward_and_backward_under_autocast():
     h = m.ctt.histograms(x)
     assert h.dtype == torch.float32 and torch.allclose(h.sum(-1), torch.ones(2, 64), atol=1e-4)
     out["logit"].float().sum().backward()
+
+
+def test_train_ablation_yaml_configs_build_and_predict(tmp_path):
+    """Every training config under configs/train builds a model; the eval wrapper returns hop extras when present."""
+    from pathlib import Path
+    from chainguard.models.baselines import TrainedChainGuard
+    from chainguard.utils.config import load_config
+    root = Path(__file__).resolve().parents[1] / "configs/train"
+    ids = set()
+    for name in ["chainguard_full", "ablation_noctt", "ablation_beta0", "ablation_nohop", "baseline_calib_cls"]:
+        C = load_config(root / f"{name}.yaml")
+        ids.add(C["run_id"])
+        cfg = ChainGuardConfig(**{**C["model"], "backbone": "tiny-random"})
+        m = ChainGuard(cfg, vision_model=tiny_vision())
+        ck = tmp_path / f"{name}.pt"
+        torch.save({"model": m.state_dict(), "config": {"model": {**C["model"], "backbone": "tiny-random"}}}, ck)
+        w = TrainedChainGuard(str(ck), name)
+        logit, ex = w.predict(torch.rand(2, 3, 224, 224))
+        assert logit.shape == (2,)
+        assert (set(ex) == {"hop_pred", "shot_prob"}) == cfg.use_hop_head
+        if ex:
+            assert ((ex["hop_pred"] >= 0) & (ex["hop_pred"] <= 10)).all()
+    assert len(ids) == 5                                  # distinct run ids, no run overwrites another

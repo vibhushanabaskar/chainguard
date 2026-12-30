@@ -1,0 +1,8 @@
+# Ablation: no hop head and no FiLM (classifier on CLIP features, consistency loss kept).
+# Without the hop head CTT has no path to the classifier, so it is switched off too.
+inherit: base.yaml
+run_id: chainguard_truefake_nohop_s{seed}
+model:
+  use_hop_head: false
+  use_film: false
+  use_ctt: false

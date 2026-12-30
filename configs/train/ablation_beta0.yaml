@@ -1,0 +1,5 @@
+# Ablation: no hop-consistency loss (beta = 0); everything else as ChainGuard.
+inherit: base.yaml
+run_id: chainguard_truefake_beta0_s{seed}
+loss:
+  beta: 0.0

@@ -1,0 +1,9 @@
+# Baseline 8: same calibrated trajectories, LoRA-CLIP, classification loss only (no CTT, hop head, FiLM, consistency).
+inherit: base.yaml
+run_id: calibcls_truefake_full_s{seed}
+model:
+  use_hop_head: false
+  use_film: false
+  use_ctt: false
+loss:
+  beta: 0.0

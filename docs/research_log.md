@@ -605,3 +605,14 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - The FPR is thus a domain effect of the RRDataset real images, not of sharing. To inspect: their content, size and earlier compression.
 - The TPR drop on screenshot-heavy chains remains (unseen_gen, simulated screenshot: 0.94 → 0.12 at hop 10), while AUC stays at 0.98. It is a calibration shift, not a loss of ranking.
 - Output: results/main/chainguard_truefake_beta0.5_s0/per_hop_subsets.csv.
+
+## 2026-12-30: Seeds and ablation queue (notebook 09)
+- New configs:
+  - configs/train/ablation_noctt.yaml, ablation_beta0.yaml, ablation_nohop.yaml;
+  - configs/train/baseline_calib_cls.yaml (baseline 8). Run set and reasons in D23.
+- Test output: scripts/eval_baselines.py now writes hop_pred (expected hop from the CORAL head) and shot_prob into scores.csv for trained checkpoints. TrainedChainGuard.predict returns them.
+- Notebook 09 is a resumable queue:
+  - re-test seed 0 (to get hop_pred and shot_prob), then seed 1, noctt, beta0, nohop, calibcls, seed 2;
+  - at most 2 training runs per session; finished runs are skipped;
+  - results go to results/main/<run_id>/ on Drive.
+- Test added: every training config builds, run ids are distinct, and the predict extras appear only when a hop head exists. Model and baseline tests pass.

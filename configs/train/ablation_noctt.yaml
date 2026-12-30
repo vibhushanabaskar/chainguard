@@ -1,0 +1,5 @@
+# Ablation: no Compression-Trace Tokens (hop head and FiLM read CLIP features only).
+inherit: base.yaml
+run_id: chainguard_truefake_noctt_s{seed}
+model:
+  use_ctt: false

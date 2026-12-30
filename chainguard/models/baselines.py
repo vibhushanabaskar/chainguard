@@ -207,3 +207,11 @@ class TrainedChainGuard(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.model(x)["logit"]
+
+    def predict(self, x: torch.Tensor) -> tuple[torch.Tensor, dict]:
+        """Logit plus the hop-head outputs (expected hop, screenshot probability) when the model has a hop head."""
+        o = self.model(x)
+        extra = {}
+        if "hop_probs" in o:
+            extra = {"hop_pred": self.model.expected_hop(o["hop_probs"].float()), "shot_prob": torch.sigmoid(o["shot_logit"].float())}
+        return o["logit"], extra
