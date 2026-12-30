@@ -177,3 +177,33 @@ class TrueFakeR50(nn.Module):
 
 
 DETECTORS = {"univfd": UnivFD, "npr": NPR, "truefake_r50": TrueFakeR50}
+
+
+# ---------------------------------------------------------------- our trained models (ChainGuard and trained baselines)
+class TrainedChainGuard(nn.Module):
+    """A checkpoint written by scripts/train.py. Test time: one 224 crop at the centre, offsets rounded down to the
+    8x8 grid (as in training and validation), pixels in [0, 1]; the model applies CLIP normalisation itself."""
+
+    def __init__(self, checkpoint: str, name: str = "chainguard"):
+        super().__init__()
+        from chainguard.models.chainguard import ChainGuard, ChainGuardConfig
+        ck = torch.load(checkpoint, map_location="cpu", weights_only=False)
+        self.model = ChainGuard(ChainGuardConfig(**ck["config"].get("model", {})))
+        missing, unexpected = self.model.load_state_dict(ck["model"], strict=False)
+        bad = [k for k in missing if not k.startswith("vision.") or "lora_" in k]
+        if bad or unexpected:
+            raise RuntimeError(f"checkpoint does not match the model: missing {bad[:5]}, unexpected {unexpected[:5]}")
+        self.name = name
+
+    @staticmethod
+    def preprocess(img: Image.Image) -> torch.Tensor:
+        import numpy as np
+        w, h = img.size
+        if w < 224 or h < 224:
+            c = Image.new("RGB", (max(w, 224), max(h, 224))); c.paste(img, (0, 0)); img = c; w, h = img.size
+        x0, y0 = 8 * ((w - 224) // 16), 8 * ((h - 224) // 16)
+        a = np.asarray(img.crop((x0, y0, x0 + 224, y0 + 224)), dtype=np.float32) / 255.0
+        return torch.from_numpy(a).permute(2, 0, 1)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.model(x)["logit"]

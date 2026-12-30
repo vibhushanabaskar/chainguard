@@ -110,8 +110,12 @@ class ChainGuard(nn.Module):
         super().__init__()
         self.cfg = cfg
         if vision_model is None:
-            from transformers import CLIPVisionModel
-            vision_model = CLIPVisionModel.from_pretrained(cfg.backbone)
+            from transformers import CLIPVisionConfig, CLIPVisionModel
+            if cfg.backbone == "tiny-random":            # laptop smoke tests only
+                vision_model = CLIPVisionModel(CLIPVisionConfig(hidden_size=64, intermediate_size=128,
+                                               num_hidden_layers=2, num_attention_heads=2, image_size=224, patch_size=16))
+            else:
+                vision_model = CLIPVisionModel.from_pretrained(cfg.backbone)
         for p in vision_model.parameters():
             p.requires_grad_(False)
         if cfg.lora_r:

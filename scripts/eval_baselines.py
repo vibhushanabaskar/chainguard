@@ -116,7 +116,8 @@ def main() -> None:
     ap.add_argument("--root", required=True)
     ap.add_argument("--weights", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--detectors", nargs="+", default=list(DETECTORS))
+    ap.add_argument("--detectors", nargs="*", default=list(DETECTORS))
+    ap.add_argument("--checkpoints", nargs="*", default=[], help="name=path of train.py checkpoints (best.pt)")
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--max", type=int, default=None)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -132,6 +133,11 @@ def main() -> None:
         kw = {"fc_weights": str(wdir / WEIGHT_FILES[d])} if d == "univfd" else {"weights": str(wdir / WEIGHT_FILES[d])}
         models[d] = DETECTORS[d](**kw).eval().to(a.device)
         print("loaded", d, flush=True)
+    from chainguard.models.baselines import TrainedChainGuard
+    for spec in a.checkpoints:
+        name, path = spec.split("=", 1)
+        models[name] = TrainedChainGuard(path, name).eval().to(a.device)
+        print("loaded", name, "from", path, flush=True)
     cfg = SimulatorConfig(platforms=load_platforms(Path(__file__).resolve().parents[1] / "configs/platforms"),
                           devices=MEASURED_DEVICES)
 

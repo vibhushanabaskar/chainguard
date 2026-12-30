@@ -517,3 +517,26 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - NPR collapses to chance at hop 1;
   - R50-E2P keeps an AUC of 0.70-0.79 but loses most of its TPR on mixed and screenshot routes;
   - UnivFD fails even before sharing.
+
+## 2026-12-30: Training pipeline (notebook 07, dev)
+- chainguard/datasets/truefake.py:
+  - reads the paired TrueFake shards by byte offset (one cached index per shard);
+  - deterministic hash split;
+  - excludes ForwardChain sources.
+- chainguard/datasets/trajectories.py and torch_data.py:
+  - format equalisation (D20);
+  - on-the-fly trajectories with 3 views (D21);
+  - grid-aligned crops;
+  - chain modes for the baselines (calibrated, generic, jpegblur, none);
+  - fixed validation chains;
+  - a resumable epoch sampler.
+- scripts/train.py:
+  - config-driven (configs/train/base.yaml, chainguard_dev.yaml, chainguard_full.yaml) with overrides;
+  - saves only trainable weights;
+  - per-hop validation, best.pt by mean validation AUC, last.pt for resuming.
+- Laptop check with a tiny random backbone:
+  - the loop runs, loss components are finite, validation and checkpoints work;
+  - resume continues from the saved step;
+  - about 5 trajectories/s in one CPU process, so roughly 40-50/s is expected with 10 Colab workers, about an hour for 5 epochs.
+- eval_baselines.py --checkpoints scores a trained checkpoint on ForwardChain hop by hop, like the published detectors.
+- 62 tests pass.

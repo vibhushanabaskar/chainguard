@@ -1,0 +1,47 @@
+# Shared training settings (CLAUDE.md Method; D17 data, D18 CTT, D20 format equalisation).
+# Paths come from the environment: TRUEFAKE_DIR (paired shards), FC_MANIFEST (ForwardChain manifest, for exclusion),
+# CHAINGUARD_OUT (run outputs).
+run_id: chainguard_truefake_full_s{seed}
+seed: 0
+out_root: ${CHAINGUARD_OUT}
+amp: bf16
+workers: 10
+data:
+  truefake: ${TRUEFAKE_DIR}
+  forwardchain_manifest: ${FC_MANIFEST}
+  val_fraction: 0.1
+  max_per_category: null
+  max_val_per_category: 300          # 5 categories x 300 = 1500 validation chains, 7 hops each
+traj:
+  views: 3
+  max_hops: 10
+  mode: calibrated
+  min_side: 768
+  max_side: 1600
+  p_jpeg: 0.5
+  q_lo: 90
+  q_hi: 100
+sim:
+  ios_save_prob: 0.25
+model:
+  backbone: openai/clip-vit-base-patch16
+  lora_r: 8
+  lora_alpha: 16
+  max_hops: 10
+  use_ctt: true
+  ctt_to_film: true
+  use_film: true
+  use_hop_head: true
+loss:
+  alpha: 0.5
+  beta: 0.5
+optim:
+  epochs: 5
+  batch_trajs: 32                    # x 3 views = 96 crops per step
+  lr_lora: 2.0e-4
+  lr_head: 1.0e-3
+  weight_decay: 0.01
+  warmup_frac: 0.05
+log_every: 50
+eval_every: 500
+ckpt_every: 250

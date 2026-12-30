@@ -24,6 +24,8 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D17 | 2026-12-30 | Training data: TrueFake pre-social partitions; unseen generators held out | Experimental setup (training data) |
 | D18 | 2026-12-30 | Compression-Trace Tokens (CTT): block-DCT histogram tokens + JPEG-grid-aligned crops feeding the hop head (proposed) | Method |
 | D19 | 2026-12-30 | Baselines run as released: thresholds native and fixed on calibration real originals (5% FPR) | Experimental setup (baselines) |
+| D20 | 2026-12-30 | Format equalisation of training originals (resize + JPEG with label-independent probability) | Experimental setup (training data) |
+| D21 | 2026-12-30 | Training protocol: on-the-fly calibrated trajectories, 3 views per original, grid-aligned crops | Experimental setup (training) |
 
 ---
 
@@ -261,3 +263,31 @@ Screen profiles: vivo 1080x2408 saves screenshots as JPEG q100; iPhone 12 Pro Ma
   The test images never set a threshold.
 - R50-E2P was trained on TrueFake FORLAB and SDXL, which are also ForwardChain sources. Its results are also reported without those sources ("unseen" subset).
 - NPR's repository has no licence file. It is used for evaluation only and not redistributed.
+
+## D20 (2026-12-30): Format equalisation of the training originals
+
+**Problem.** In TrueFake the real photos (FORLAB) are camera JPEGs at 3000-6000 px. The generated images are PNG at 512-1024 px (FFHQ reals are PNG too). File format, JPEG history and size would separate the classes without any AI trace being learnt. The CTT branch, which reads JPEG history, would be the first to exploit it. The baselines show the same confound at test time: NPR scores AUC 1.00 on ForwardChain originals, where fakes are PNG and most reals are JPEG, and chance after one share.
+
+**Choice.** Before the sharing chain, every training original is prepared the same way whatever its label:
+- it is downscaled (never upscaled) so its longest side is at most a target drawn from U[768, 1600]. Resampling also removes the camera's 8x8 JPEG grid;
+- with probability 0.5, independent of the label, it is then saved as JPEG at q ~ U[90, 100] with random chroma subsampling.
+The result is hop 0. Validation uses the same preparation with fixed seeds.
+
+**Alternatives.**
+- Train as stored. Rejected: the shortcut.
+- JPEG-compress everything at hop 0. Rejected: then test-time PNG originals would be out of distribution.
+- Remove FORLAB. Rejected: the real-photo class would then be faces only (FFHQ).
+
+## D21 (2026-12-30): Training protocol
+
+- Items: TrueFake pre-social train split (hash split, 10% validation), categories of D17, ForwardChain sources excluded.
+- Per item and per epoch, a fresh trajectory (seeded by seed, epoch, item):
+  - hop count K ~ U{0..10};
+  - 3 distinct hops drawn from {0..K}, ordered;
+  - the chain is simulated only up to the largest drawn hop.
+- Simulator: measured platform profiles (D15, D16) with the op mix 70/20/10. iOS export is added to a platform hop with probability 0.25. Screens: the two measured phones plus three generic ones.
+- Each copy gets a 224 crop with offsets in multiples of 8 (D18); smaller copies are padded bottom/right.
+- Loss as D12 (alpha 0.5, beta 0.5 for the main run). AdamW, learning rates 2e-4 (LoRA) and 1e-3 (CTT and heads), weight decay 0.01, 5% warmup then cosine. bf16 autocast, gradient clip 1.0. 32 trajectories (96 crops) per step, 5 epochs.
+- Validation: 300 items per category. Each gets one fixed full chain to hop 10, with grid-aligned centre crops at hops 0, 1, 2, 3, 5, 7 and 10. Model selection is by the mean AUC over these hops. Hop MAE and screenshot accuracy are logged too.
+- Resumable: last.pt every 250 steps (model, optimiser, scheduler, step). The sampler skips straight to the resume point, so a resumed run sees the same samples as an uninterrupted one (unit test).
+- Baselines 3, 4 and 8 use the same pipeline with mode jpegblur, generic, or calibrated without the hop head, so data, budget and backbone are the same.

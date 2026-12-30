@@ -1,0 +1,13 @@
+# Minutes-long check of the whole loop (T4 is enough): few images, one short epoch.
+inherit: base.yaml
+run_id: dev_chainguard_s{seed}
+workers: 4
+data:
+  max_per_category: 64
+  max_val_per_category: 16
+optim:
+  epochs: 1
+  batch_trajs: 8
+log_every: 5
+eval_every: 20
+ckpt_every: 20

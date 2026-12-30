@@ -1,0 +1,44 @@
+// ChainGuard architecture. Render: dot -Tpng -Gdpi=200 architecture.dot -o architecture.png
+digraph ChainGuard {
+  rankdir=TB; newrank=true; compound=true;
+  node [shape=box, style="rounded", fontname="Times-Roman", fontsize=12, color=black, penwidth=1.2];
+  edge [fontname="Times-Roman", fontsize=10, color=black];
+
+  subgraph cluster_sim {
+    label="1. Calibrated chain simulator (training data)"; fontname="Times-Roman"; fontsize=13; style=dashed;
+    x0 [label="Original image\nx0 (hop 0)"];
+    ops [label="K random hops, K = 0..10\n• platform re-encode (WhatsApp / Instagram / Telegram:\n   resize + measured JPEG tables + subsampling)  70%\n• screenshot (phone screen + bars, PNG)  20%\n• light crop  10%"];
+    traj [label="Chain x0 → x1 → … → xK\nlabels: hop count k, screenshot flag"];
+    pick [label="Sample 2–3 copies\nordered k1 < k2 < k3"];
+    x0 -> ops -> traj -> pick;
+  }
+  calib [label="ForwardChain\ncalibration split (100)\nmeasured platform settings", shape=note];
+  calib -> ops [style=dashed, label="calibrates"];
+
+  subgraph cluster_det {
+    label="2. Hop-aware detector (shared weights for every copy)"; fontname="Times-Roman"; fontsize=13; style=dashed;
+    crop [label="224×224 crop\n(no resizing)"];
+    clip [label="CLIP ViT-B/16 encoder\nfrozen + LoRA (rank 8)"];
+    f [label="feature f", shape=ellipse];
+    hop [label="Hop head (MLP)\n10 ordinal logits P(k ≥ j)\n+ screenshot logit"];
+    dist [label="hop distribution p(k)\n+ P(screenshot)", shape=ellipse];
+    film [label="FiLM\nγ, β from p(k)\nf' = γ · f + β"];
+    cls [label="Real/fake head (MLP)"];
+    q [label="P(AI-generated)", shape=ellipse];
+    crop -> clip -> f;
+    f -> hop -> dist -> film;
+    f -> film -> cls -> q;
+  }
+  pick -> crop;
+
+  subgraph cluster_loss {
+    label="3. Training loss"; fontname="Times-Roman"; fontsize=13; style=dashed;
+    l1 [label="L_cls: real/fake loss\n(every copy)"];
+    l2 [label="α · L_hop: ordinal hop loss\n+ screenshot loss   (α = 0.5)"];
+    l3 [label="β · consistency, hop k-1 teaches hop k\n(1 − cos(f_k, sg f_k-1)) + KL(sg q_k-1 || q_k)\nβ = 0.1, 0.5 or 1.0"];
+  }
+  q -> l1; dist -> l2; f -> l3 [style=dashed]; q -> l3 [style=dashed];
+
+  out [label="At test time (one received image):\nestimated hop count, screenshot yes/no,\nP(AI-generated)", shape=box, style="rounded,bold"];
+  q -> out [style=bold]; dist -> out [style=bold];
+}

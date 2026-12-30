@@ -1,0 +1,2 @@
+inherit: base.yaml
+run_id: chainguard_truefake_beta0.5_s{seed}
