@@ -564,3 +564,27 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - Shards of the training categories are copied to the local disk (about 59 GB).
   - 5 epochs with batch 32 trajectories (96 crops).
   - Then tested on ForwardChain (real hops 0-5, simulated to 10) and merged with the three published detectors.
+
+## 2026-12-30: First full ChainGuard run (notebook 08, A100 80 GB, 12 CPUs)
+- Run chainguard_truefake_beta0.5_s0 (configs/train/chainguard_full.yaml, seed 0, commit cd2afca).
+  - 31,430 training and 1,500 validation originals; 200 ForwardChain sources excluded.
+  - 4,910 steps (5 epochs, 32 trajectories × 3 views), bf16, about 33 trajectories/s.
+  - Copying the 32 training shards (58.9 GB) took 813 s.
+- Training curves:
+  - loss 0.87 at step 50, about 0.35-0.5 at the end;
+  - validation hop MAE 1.73 → 1.30, screenshot accuracy 0.88 → 0.94;
+  - validation AUC 0.999-1.000 throughout (saturated, as expected: D22).
+- Test on ForwardChain (199 test images; final.pt; threshold "clean" = 2.855, 5% FPR on calibration real originals).
+  - ChainGuard AUC per hop:
+    - real chains, hops 0-5: mixed 0.994-1.000, screenshot 0.991-1.000, wa_forward 1.000, wa_resend 0.994-0.997;
+    - simulated chains to hop 10: wa_resend 0.993-0.997, mixed ≥ 0.983, screenshot ≥ 0.979, random ≥ 0.970.
+  - Half-life (AUC < 0.75): never reached on any chain. For comparison: NPR 1 hop everywhere; R50-E2P 2-4 hops on mixed/screenshot/random and 1 hop on its unseen sources; UnivFD below chance from hop 0.
+  - FPR on real photos at the clean threshold: 0.06-0.15 on real chains (wa_forward 0.10-0.15 on 20 reals), 0.00-0.07 on simulated chains.
+  - TPR at the clean threshold:
+    - stays 0.94-1.00 on real wa_resend, mixed and wa_forward;
+    - real screenshot chain: 1.00 → 0.65 by hop 5;
+    - simulated screenshot: 0.98 → 0.17 at hop 10; simulated random: 0.98 → 0.59.
+- Reading:
+  - On screenshot-heavy chains the ranking (AUC) holds, but scores shift downward with depth, so a single clean threshold loses fakes. A threshold or score correction conditioned on the predicted hop or screenshot state is the natural follow-up; the hop head already predicts both.
+  - The three training generators (SD1.5, SD2, SDXL) and FORLAB reals are among the test sources. The headline must therefore be split into unseen generators (FLUX.1, SD3) and non-TrueFake reals (RRDataset, own camera): scripts/analyze_subsets.py.
+- Results on Drive: results/main/chainguard_truefake_beta0.5_s0/ (scores.csv, per_hop.csv, half_life.csv, thresholds.json, figures, train_metrics.jsonl).
