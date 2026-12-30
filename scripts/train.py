@@ -1,7 +1,8 @@
 """Train ChainGuard or a trained baseline on TrueFake trajectories (notebook 07).
 
 Usage: python scripts/train.py --config configs/train/chainguard_dev.yaml [--seed 0] [--set key=value ...]
-Output: <out_root>/<run_id>/ with run_meta.json, metrics.jsonl, last.pt (resume point), best.pt (best val AUC).
+Output: <out_root>/<run_id>/ with run_meta.json, metrics.jsonl, last.pt (resume point), final.pt (end of training,
+used for testing: D22) and best.pt (best mean validation AUC; kept for reference only).
 Resumable: re-running the same command continues from last.pt (model, optimiser, scheduler, step, epoch).
 Only trainable weights (LoRA, CTT, heads) are saved; the frozen CLIP backbone is re-loaded from its source.
 """
@@ -181,6 +182,8 @@ def main() -> None:
         if step % int(C.get("ckpt_every", 500)) == 0 or step == total:
             torch.save({"model": trainable_state(model), "opt": opt.state_dict(), "sched": sched.state_dict(),
                         "step": step, "best": best, "config": C}, rd / "last.pt")
+    if step >= total:                                     # the checkpoint every method is tested with (D22)
+        torch.save({"model": trainable_state(model), "config": C, "step": step}, rd / "final.pt")
     print(f"done: step {step}, best val auc_mean {best:.4f}", flush=True)
 
 

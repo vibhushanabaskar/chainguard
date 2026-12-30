@@ -550,3 +550,17 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - precision is picked automatically: bf16 where the GPU supports it natively (A100), otherwise fp16 with GradScaler loss scaling (T4);
   - regression test added (forward and backward under CPU bf16 autocast).
 - 63 tests pass.
+
+## 2026-12-30: Dev training run OK (notebook 07, T4, 2 CPUs)
+- Config dev: 64 items per category (320 train, 80 validation), 40 steps of 8 trajectories (24 crops), fp16 with loss scaling.
+- About 4-6 trajectories/s with only 2 CPUs; data loading is the bottleneck.
+- Classification loss fell from 0.40 to about 0.15, the hop loss from 0.72-1.16 to 0.46, and the consistency term stayed at 0.3-1.0.
+- TrueFake validation: mean AUC over hops 0-10 of 0.999 already at step 20. Hop MAE 2.3-2.5 and screenshot accuracy 0.61-0.65 (still undertrained). The saturation leads to D22.
+- Resume: the second call continued at step 40 and ran to step 80.
+- Checkpoints: best.pt 6.3 MB (trainable weights only), last.pt 18.8 MB (with optimiser state).
+- Scored on 20 ForwardChain test images with 3 simulated hops: AUC 0.81-1.00 (small sample, smoke test only). The trained-checkpoint path works.
+- train.py now also writes final.pt at the end of training, the checkpoint used for testing (D22).
+- Notebook 08: full ChainGuard run, seed 0, A100.
+  - Shards of the training categories are copied to the local disk (about 59 GB).
+  - 5 epochs with batch 32 trajectories (96 crops).
+  - Then tested on ForwardChain (real hops 0-5, simulated to 10) and merged with the three published detectors.

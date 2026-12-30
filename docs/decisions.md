@@ -26,6 +26,7 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D19 | 2026-12-30 | Baselines run as released: thresholds native and fixed on calibration real originals (5% FPR) | Experimental setup (baselines) |
 | D20 | 2026-12-30 | Format equalisation of training originals (resize + JPEG with label-independent probability) | Experimental setup (training data) |
 | D21 | 2026-12-30 | Training protocol: on-the-fly calibrated trajectories, 3 views per original, grid-aligned crops | Experimental setup (training) |
+| D22 | 2026-12-30 | Test every method with its final checkpoint (fixed budget); validation only monitors | Experimental setup |
 
 ---
 
@@ -291,3 +292,13 @@ The result is hop 0. Validation uses the same preparation with fixed seeds.
 - Validation: 300 items per category. Each gets one fixed full chain to hop 10, with grid-aligned centre crops at hops 0, 1, 2, 3, 5, 7 and 10. Model selection is by the mean AUC over these hops. Hop MAE and screenshot accuracy are logged too.
 - Resumable: last.pt every 250 steps (model, optimiser, scheduler, step). The sampler skips straight to the resume point, so a resumed run sees the same samples as an uninterrupted one (unit test).
 - Baselines 3, 4 and 8 use the same pipeline with mode jpegblur, generic, or calibrated without the hop head, so data, budget and backbone are the same.
+
+## D22 (2026-12-30): Which checkpoint is tested
+
+**Observation.** In the dev run (64 images per category, 40 steps), the in-distribution TrueFake validation reached a mean AUC of 0.999 over hops 0-10 after 20 steps. With the full data it will saturate too, so it cannot rank checkpoints.
+
+**Choice.** Every method (ChainGuard, its ablations and the trained baselines) is tested with its final checkpoint after the same budget (5 epochs). Validation metrics (AUC per hop, hop MAE, screenshot accuracy) are logged to monitor training. best.pt is kept but not used for any reported number.
+
+**Alternatives.**
+- Select on TrueFake validation. Rejected: saturated, so selection would be noise.
+- Select on ForwardChain calibration images. Rejected: only 100 images, already used to fit the simulator, and too close to the test set's distribution, which would invite selection bias.
