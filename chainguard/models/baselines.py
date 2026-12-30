@@ -52,7 +52,9 @@ class UnivFD(nn.Module):
     def __init__(self, fc_weights: str | None = None, pretrained: bool = True):
         super().__init__()
         import open_clip
-        self.clip, _, _ = open_clip.create_model_and_transforms("ViT-L-14", pretrained="openai" if pretrained else None)
+        # OpenAI CLIP uses QuickGELU; the plain "ViT-L-14" config uses GELU and gives wrong features with these weights
+        self.clip, _, _ = open_clip.create_model_and_transforms("ViT-L-14-quickgelu",
+                                                                pretrained="openai" if pretrained else None)
         self.fc = nn.Linear(768, 1)
         if fc_weights:
             self.fc.load_state_dict(torch.load(fc_weights, map_location="cpu"))

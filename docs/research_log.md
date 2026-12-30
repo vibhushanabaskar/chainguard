@@ -487,3 +487,20 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
 - A unit test checks the physical cue CTT relies on. After a JPEG save with a flat step-6 table, 78% of the (1,1)-frequency histogram mass falls exactly on multiples of 6, against under 30% in the unsaved image.
 - Training-data trap to handle in the loader (planned decision): TrueFake FORLAB reals are camera JPEGs, while the generated images are PNG. A model could learn "JPEG history = real". All training originals of both classes will be resized to a common size range and saved as high-quality JPEG before the chain, so format is not a cue.
 - 54 tests pass.
+
+## 2026-12-30: Published detectors per hop (notebook 06, A100), first results
+- Run on the 200 ForwardChain test images: real copies to hop 5 (3 for wa_forward), simulated copies to hop 10.
+- "clean" thresholds (5% FPR on calibration-split real originals): NPR -6.34, R50-E2P 0.19.
+- UnivFD result invalid. open_clip's "ViT-L-14" config uses GELU, but the OpenAI weights need QuickGELU, so its features were wrong (open_clip warned, and the hop-0 AUC was 0.49). Fixed in baselines.py ("ViT-L-14-quickgelu"). It is re-run alone in notebook 06b and merged; the first run is backed up as results/baselines/_run1 on Drive.
+- NPR collapses after one share:
+  - AUC 0.997-1.000 at hop 0, then 0.52-0.56 at hop 1 on every real chain;
+  - it stays at chance to hop 10 in simulation, with TPR 0 at the clean threshold;
+  - the iPhone-screenshot hop (PNG, upscaled) flags almost every image as fake: FPR 0.96 on real photos at real screenshot hop 4.
+  - The perfect hop-0 score partly reflects format (ForwardChain fakes are PNG, most reals camera JPEG). That is the shortcut our training removes (format equalisation).
+- R50-E2P (TrueFake authors) degrades and does not recover:
+  - AUC 0.95-0.97 at hop 0, 0.75-0.88 at hop 1, and 0.73-0.79 at real hop 5;
+  - without its own training sources (FORLAB, SDXL): 0.92-0.96 at hop 0 and 0.70-0.86 at hop 1, so the half-life is 1 hop on wa_resend, mixed and wa_forward and 3 hops on screenshot;
+  - in simulation to hop 10, WhatsApp-only levels off (AUC 0.77, TPR 0.61), while mixed, random and screenshot routes keep falling (AUC 0.69-0.71 at hop 10, TPR 0.15-0.30);
+  - FPR on real photos rises from 0.04-0.06 at hop 0 to 0.10-0.15 at hop 1 on real chains.
+- Simulated and real copies give similar detector curves for R50-E2P (e.g. wa_resend AUC 0.766-0.776 real vs 0.773-0.788 simulated at hops 1-5). This supports using the simulator for hops 6-10.
+- Feeds: Introduction (motivation), Results (baselines per hop), Discussion (format shortcut, plateau).

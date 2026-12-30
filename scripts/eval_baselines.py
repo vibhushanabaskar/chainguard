@@ -122,6 +122,7 @@ def main() -> None:
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--merge", default=None, help="earlier output dir: keep its rows for detectors not re-run")
     a = ap.parse_args()
     root, out, wdir = Path(a.root), Path(a.out), Path(a.weights)
     out.mkdir(parents=True, exist_ok=True)
@@ -163,9 +164,20 @@ def main() -> None:
         if (i + 1) % 10 == 0:
             print(f"  {i + 1}/{len(test)} images, {time.time() - t0:.0f}s", flush=True)
     sc = pd.DataFrame(rows)
-    sc.to_csv(out / "scores.csv", index=False)
-
     ph = per_hop_table(sc, thr, a.n_boot)
+    if a.merge:                                          # replace only the re-run detectors in an earlier result
+        old = Path(a.merge)
+        keep = lambda d: d[~d["detector"].isin(list(models))]
+        sc = pd.concat([keep(pd.read_csv(old / "scores.csv")), sc], ignore_index=True)
+        ph = pd.concat([keep(pd.read_csv(old / "per_hop.csv")), ph], ignore_index=True)
+        for d in ph["detector"].unique():
+            if d not in thr:
+                t = ph[ph["detector"] == d].groupby("threshold")["thr"].first().to_dict()
+                thr[d] = t
+        models = {d: None for d in ph["detector"].unique()}
+    sc.to_csv(out / "scores.csv", index=False)
+    import json
+    (out / "thresholds.json").write_text(json.dumps(thr, indent=1))
     ph.to_csv(out / "per_hop.csv", index=False)
     hl = (ph[ph["threshold"] == "clean"].groupby(["detector", "source", "chain", "subset"])
           .apply(lambda g: half_life(g[["hop", "auc"]]), include_groups=False).rename("half_life").reset_index())
