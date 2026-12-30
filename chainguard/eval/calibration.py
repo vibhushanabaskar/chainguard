@@ -5,7 +5,8 @@ profiles, same route as the real chain: which phone sent, which received) and `g
 chain: random JPEG quality 60-95 and resize limit, the kind of augmentation used in prior work).
 
 Per copy we measure, on the picture area only (screenshot bars removed):
-  psnr_orig   PSNR vs the original, downscaled to the copy's size (compression damage, not resolution loss)
+  psnr_orig   PSNR vs the original, downscaled to the copy's size (compression damage, not resolution loss);
+              psnry_orig the same on luminance only
   psnr_prev   PSNR vs the previous hop of the same source, at the smaller of the two sizes
               (how much this hop still changed the picture)
   hf_ratio    high-frequency energy of the luminance relative to the original at the same size
@@ -15,10 +16,11 @@ and per calibrated/generic copy also psnr_real: PSNR against the real copy of th
 """
 from __future__ import annotations
 
+import io
 from dataclasses import dataclass
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 
 from chainguard.datasets.forwardchain import fit_boxes
 from chainguard.simulator.ops import platform_reencode, screenshot
@@ -36,9 +38,34 @@ CHAIN_OPS = {
 DEVICES = {"vivo": MEASURED_DEVICES[0], "iphone": MEASURED_DEVICES[1]}
 
 
-def load_rgb(path) -> Image.Image:
+_SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+
+
+def load_rgb(path, to_srgb: bool = True) -> Image.Image:
+    """Load as upright RGB. With to_srgb, an embedded colour profile (Display P3 on iPhone photos, Adobe RGB, ...)
+    is converted to sRGB, as the messaging apps do before sending; the raw values of a wide-gamut file look
+    different from what the receiver sees."""
     with Image.open(path) as im:
-        return ImageOps.exif_transpose(im).convert("RGB")
+        icc = im.info.get("icc_profile")
+        rgb = ImageOps.exif_transpose(im).convert("RGB")
+    if to_srgb and icc:
+        try:
+            rgb = ImageCms.profileToProfile(rgb, ImageCms.ImageCmsProfile(io.BytesIO(icc)), _SRGB, outputMode="RGB")
+        except (ImageCms.PyCMSError, OSError):
+            pass
+    return rgb
+
+
+def has_profile(path) -> bool:
+    """True if the file embeds a colour profile other than sRGB."""
+    with Image.open(path) as im:
+        icc = im.info.get("icc_profile")
+    if not icc:
+        return False
+    try:
+        return "srgb" not in ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(icc))).lower()
+    except (ImageCms.PyCMSError, OSError):
+        return True
 
 
 @dataclass
@@ -146,6 +173,11 @@ def psnr(a: Image.Image, b: Image.Image) -> float:
     return 99.0 if mse == 0 else float(10 * np.log10(255 ** 2 / mse))
 
 
+def psnr_y(a: Image.Image, b: Image.Image) -> float:
+    """PSNR on luminance only (ignores colour shifts, which matter little to detectors)."""
+    return psnr(a.convert("L"), b.convert("L").resize(a.size, Image.BICUBIC) if b.size != a.size else b.convert("L"))
+
+
 def psnr_at_smaller(a: Image.Image, b: Image.Image) -> float:
     """PSNR at the smaller of the two sizes (the larger one is downscaled), so a hop that only enlarges a picture
     (a screenshot of a small image) does not count as a change, and one that shrinks it is not penalised for the
@@ -173,6 +205,7 @@ def copy_metrics(copy: Image.Image, original: Image.Image, prev_pic: Image.Image
     ref = original.resize(pic.size, Image.LANCZOS)
     m = {
         "psnr_orig": psnr(ref, pic),
+        "psnry_orig": psnr_y(ref, pic),
         "psnr_prev": psnr_at_smaller(pic, prev_pic) if prev_pic is not None else np.nan,
         "hf_ratio": hf_energy(pic) / (hf_energy(ref) + 1e-12),
         "pic_w": pic.width, "pic_h": pic.height,

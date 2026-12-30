@@ -374,3 +374,31 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
 - scripts/validate_simulator.py writes per_image.csv, summary.csv, closeness.csv (mean absolute gap to the real curve, calibrated vs generic) and one figure per chain. It runs on the calibration split only (the test images stay untouched); fc_0260 and fc_0262 (duplicates) are skipped.
 - Checked on the laptop with synthetic chains (made by the simulator with another seed): the calibrated copies matched the "real" ones, and the generic ones were clearly further away. 5 new unit tests; 38 tests pass.
 - Small fix: a screen profile without a status bar (the measured full-screen viewers) no longer breaks the screenshot op.
+
+## 2026-12-30: Simulator validation, first run (notebook 05) and hop-by-hop check (notebook 05b)
+- Notebook 05 ran on the calibration split: 99 wa_resend, 35 mixed, 23 wa_forward and 14 screenshot images (duplicates skipped). Medians on the picture area, real vs calibrated vs generic.
+- wa_forward: the calibrated simulator matches closely.
+  - PSNR to the original 34.06 (real) vs 34.14 (calibrated) vs 35.14 (generic) at hop 1.
+  - PSNR to the previous hop 49.0 vs 48.3 vs 39.0 at hop 2.
+  - Mean absolute gap to the real curve, calibrated vs generic: 0.09 vs 1.00 dB (PSNR to original), 0.7 vs 8.0 dB (PSNR to previous hop).
+  - Median PSNR of the simulated to the real copy: 50.7 vs 34.3 dB.
+- wa_resend: the calibrated simulator is closer than the generic one on every measure.
+  - Mean gaps: 0.68 vs 0.96 dB (PSNR to original), 2.5 vs 3.5 dB (previous hop), 0.014 vs 0.032 (high-frequency share).
+  - Simulated-to-real PSNR: 40.7 vs 33.3 dB.
+  - The real copies stay about 0.6-0.9 dB below the calibrated ones from hop 1 on.
+- Mixed: the calibrated simulator is not closer than the generic one.
+  - At hop 2 (Instagram sent from the vivo, saved on the iPhone), the real copies lose much more than simulated: high-frequency share 0.53 (real) vs 0.89, and PSNR to hop 1 35.0 vs 44.5 dB.
+  - The later Telegram and WhatsApp hops match (previous-hop PSNR within 1.3 dB).
+  - The Instagram-from-Android quality was assumed (q75) and not measured, because the iPhone re-encodes what it receives. It is the likely cause.
+- Screenshot (14 images only): the shapes match, but real hop 1 is about 4 dB below simulated.
+- A cause common to all chains: the originals were read without their colour profiles.
+  - 18 of the JPEG originals and most iPhone HEIC photos embed Display P3 or Adobe RGB.
+  - Converting those to sRGB changes them by 30-42 dB PSNR, the same size as the gaps.
+  - The apps send sRGB, so the real copies would be compared with the wrong colours of the original.
+  - Fix: chainguard.eval.calibration.load_rgb now converts embedded profiles to sRGB. A luminance-only PSNR to the original (psnry_orig) was added to separate colour from detail.
+- scripts/diagnose_hops.py (notebook 05b) checks each platform hop on its own:
+  - the simulator's op for hop k is applied to the real copy of hop k-1 and compared with the real copy of hop k, so errors do not accumulate;
+  - it reads hop 1 with the original both raw and converted to sRGB;
+  - it sweeps the Instagram-from-Android quality from 40 to 95 to fit it on the calibration images.
+  The test images are not used.
+- Next: fit the Instagram-from-Android quality from 05b, re-run notebook 05 with the colour fix, and report the final closeness numbers in the paper (Experimental setup: simulator calibration).

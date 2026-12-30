@@ -63,3 +63,15 @@ def test_metrics_drop_with_compression():
     mh, _ = copy_metrics(heavy, o, None, False)
     assert ml["psnr_orig"] > mh["psnr_orig"] and ml["hf_ratio"] > mh["hf_ratio"]
     assert hf_energy(o) > 0
+
+
+
+def test_srgb_and_untagged_files_load_unchanged(tmp_path):
+    from PIL import ImageCms
+    from chainguard.eval.calibration import has_profile, load_rgb
+    o = img((64, 48))
+    p = tmp_path / "plain.png"; o.save(p)
+    q = tmp_path / "srgb.png"; o.save(q, icc_profile=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+    for f in (p, q):
+        assert not has_profile(f)
+        assert np.abs(np.asarray(load_rgb(f), int) - np.asarray(o, int)).max() <= 1
