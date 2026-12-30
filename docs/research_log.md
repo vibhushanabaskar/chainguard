@@ -433,3 +433,26 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - profiles regenerated;
   - 40 tests pass.
 - Next: re-run notebook 05 with the updated profiles and the sRGB loading, for the final validation numbers and figures.
+
+## 2026-12-30: Final simulator validation (notebook 05, profiles of D16)
+- Calibration split: 99 wa_resend, 35 mixed, 23 wa_forward and 14 screenshot images. Figures in results/calibration/fig_<chain>.png; per-image and summary CSVs on Drive (results/calibration/).
+- Mean absolute gap to the real per-hop curve, calibrated vs generic (smaller = closer):
+
+chain        PSNR to original   PSNR to previous hop   high-frequency share
+wa_resend    0.61 vs 0.94 dB    2.45 vs 3.48 dB        0.014 vs 0.032
+mixed        0.35 vs 1.83 dB    1.08 vs 2.27 dB        0.065 vs 0.225
+wa_forward   0.09 vs 1.00 dB    0.71 vs 7.96 dB        0.001 vs 0.028
+screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
+
+- Median PSNR of the simulated to the real copy of the same hop, calibrated vs generic: wa_resend 40.7 vs 33.4, mixed 34.7 vs 31.4, wa_forward 50.7 vs 34.3, screenshot 31.4 vs 30.3 dB.
+- The calibrated simulator is closer than the generic one on 11 of the 12 measures. The exception is the previous-hop PSNR of the screenshot chain.
+- Effect of the D16 fixes on the mixed chain: the high-frequency gap fell from 0.301 to 0.065, and the PSNR-to-original gap from 1.77 to 0.35 dB.
+- The screenshot chain is the weakest. It has only 14 calibration images, mostly large phone photos; real hop 1 is 4 dB below simulated for them (resampler and colour handling, D16), and the screenshot-to-picture alignment adds error. I report it with that caveat.
+- Plateau (CLAUDE.md, known risk), real copies:
+  - wa_resend: PSNR to the original falls only from 33.65 dB at hop 1 to 33.04 dB at hop 5, and the high-frequency share stays at 0.91-0.95. After the first hop, each WhatsApp re-send changes the picture little.
+  - mixed: almost all the loss happens at hops 1-2 (to 31.03 dB, high-frequency share 0.53), then it stays flat (30.73 dB at hop 5).
+  - screenshot: still degrading at hop 5 (high-frequency share 0.31-0.36).
+- Decision: real hops 6-10 are not collected.
+  - Platform-only chains have already levelled off by hop 5, so further real hops would add little new information.
+  - Hops 6-10 are produced by the validated simulator, and real-data evaluation stays at hops 0-5 on the 200 test images.
+  - The plateau also means the hop count of a WhatsApp-only chain is hard to tell apart after hop 1-2. Hop-estimation MAE is reported per chain type with this in mind (Results, Discussion).
