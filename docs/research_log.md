@@ -504,3 +504,16 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - FPR on real photos rises from 0.04-0.06 at hop 0 to 0.10-0.15 at hop 1 on real chains.
 - Simulated and real copies give similar detector curves for R50-E2P (e.g. wa_resend AUC 0.766-0.776 real vs 0.773-0.788 simulated at hops 1-5). This supports using the simulator for hops 6-10.
 - Feeds: Introduction (motivation), Results (baselines per hop), Discussion (format shortcut, plateau).
+
+## 2026-12-30: UnivFD re-run with the correct CLIP (notebook 06b)
+- Re-run alone with "ViT-L-14-quickgelu" (exact OpenAI CLIP ViT-L/14) on the same test copies (the simulator is deterministic given the seed), then merged.
+- NPR and R50-E2P rows are unchanged. Clean threshold for UnivFD: 5% FPR on calibration real originals.
+- UnivFD does not transfer to these generators:
+  - AUC at hop 0 is 0.24-0.35 (below chance: real camera photos score as more fake than the diffusion images);
+  - after sharing it is 0.50-0.62;
+  - TPR at the clean threshold is 0-4% at almost every hop.
+- UnivFD was trained on ProGAN only, so this matches its reported weakness on later diffusion generators. Its preprocessing (centre crop 224, no resize, CLIP normalisation) and score convention (sigmoid of fc = P(fake)) follow its validate.py exactly. The below-chance AUC is the detector's own behaviour and is reported as is; it is not flipped.
+- Baseline summary for the paper:
+  - NPR collapses to chance at hop 1;
+  - R50-E2P keeps an AUC of 0.70-0.79 but loses most of its TPR on mixed and screenshot routes;
+  - UnivFD fails even before sharing.
