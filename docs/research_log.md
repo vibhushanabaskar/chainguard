@@ -402,3 +402,16 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - it sweeps the Instagram-from-Android quality from 40 to 95 to fit it on the calibration images.
   The test images are not used.
 - Next: fit the Instagram-from-Android quality from 05b, re-run notebook 05 with the colour fix, and report the final closeness numbers in the paper (Experimental setup: simulator calibration).
+
+## 2026-12-30: Hop-by-hop check results (notebook 05b) and fitting run (notebook 05c)
+- In notebook 05b, the simulator's step for each hop was applied to the real copy of the previous hop (calibration images). Median PSNR of the simulated to the real copy:
+  - WhatsApp hop 1 from the original: identical pixels (99 dB) in all four chains for most images. The measured WhatsApp profile reproduces the app's output exactly.
+  - The exceptions: 6% of images where the resized size differs by a pixel, and the 15 originals with a non-sRGB colour profile. For those 15 the result is 24.9 dB with sRGB conversion and 24.7 dB without, so the conversion alone does not explain them.
+  - Steps received on the iPhone (vivo-sent WhatsApp + iOS export): 44-49 dB; Telegram: 47-49 dB.
+  - Instagram sent from the vivo (mixed, hop 2): only 35.7 dB, with 0.68 of the fine detail kept (real) vs 0.99 (simulated).
+  - Sweeping the IJG quality from 40 to 95 gave no setting above 36.6 dB. Qualities low enough to lose that much detail add blocking instead (high-frequency share above 1 at q50-70).
+  - So the Android Instagram app smooths the picture before or while encoding, which a quality setting alone cannot reproduce.
+- scripts/fit_hops.py (notebook 05c), calibration images only:
+  - (A) For the WhatsApp hop-1 exceptions: colour handling (none, sRGB perceptual, sRGB relative colorimetric) by resize filter (bilinear, bicubic, lanczos, box), at the real copy's size.
+  - (B) For Instagram from the vivo: a smoothing step (Gaussian blur with sigma 0.25-1.0, or downscale by 0.67-0.95 and back) by IJG quality 40-95, each followed by the iOS export.
+  - Tested on synthetic chains: it recovers the true setting (no smoothing, q75, 99 dB).
