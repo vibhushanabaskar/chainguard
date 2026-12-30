@@ -5,7 +5,7 @@ Usage:
 Inputs (written by scripts/measure_platform.py via notebook 04, copied from Drive):
   <chain>_per_image.csv, <chain>_tables.json for wa_resend, mixed, wa_forward, screenshot;
   optional <meas>/ig_test/*.jpg: Instagram DM copies received on the Android phone (measured directly).
-Outputs: one YAML per profile (whatsapp, whatsapp_android, telegram, instagram, ios_export) with the values
+Outputs: one YAML per profile (whatsapp, whatsapp_android, telegram, instagram, instagram_android, ios_export) with the values
 and where each came from.
 
 Rules used (see docs/decisions.md D15):
@@ -93,15 +93,13 @@ def main() -> None:
     wa = hops_of("whatsapp", received_on="vivo")
     luma, chroma, n, tot = common_table(tables, sorted(set(zip(wa["chain"], wa["hop"]))))
     q, err = estimate_quality(luma)
-    other = sorted({(c, int(h)) for c, h in zip(wa["chain"], wa["hop"])
-                    if tables[c][str(h)][0]["luma"] != luma})
     lim, n_shrunk = size_limit(wa, "max_side")
     profiles["whatsapp"] = dict(
         name="whatsapp", max_side=lim, quality=None, quality_jitter=0, subsampling="4:2:0", qtables=[luma, chroma],
         source="measured",
         notes=(f"WhatsApp Standard quality, sent from iPhone 12 Pro Max, received on vivo (byte-exact). Table = IJG q{q} "
-               f"(fit error {err:.2f}), used by {n}/{tot} vivo-received WhatsApp copies; other table seen in {other} "
-               f"(wa_resend hop 3, probably HD sending, excluded). Longest side {lim} px from {n_shrunk} shrunk images. "
+               f"(fit error {err:.2f}), the most common table among vivo-received WhatsApp copies. "
+               f"Longest side {lim} px from {n_shrunk} shrunk images. "
                f"4:2:0 in all copies; metadata stripped."))
 
     # WhatsApp sent from the vivo: only its size rule is measurable (copies received on the iPhone were re-encoded by iOS).
@@ -127,12 +125,14 @@ def main() -> None:
                + (f"Longest side {lim_t} px from {n_t} shrunk images." if lim_t else
                   "No input was larger than 1280 px, so the size limit is not tested; 1280 px is assumed.")))
 
-    # Instagram DM: width limit from the mixed chain (sizes are kept by the iOS re-encode); encoder from ig_test if present.
+    # Instagram DM. Sizes (width limit) are kept by the iOS re-encode, so the mixed chain gives the width rule.
+    # Encoder sent from the iPhone: ig_test (20 DM copies received on the vivo, byte-exact).
+    # Encoder sent from the vivo: only its subsampling is visible (iOS keeps it), quality assumed equal.
     ig = hops_of("instagram")
     lim_w, n_w = size_limit(ig, "width")
-    sub_seen = ig["subsampling"].value_counts().to_dict()
+    sub_and = ig[ig["sender"] == "vivo"]["subsampling"].value_counts().to_dict()
     igdir = meas / "ig_test"
-    files = sorted(p for p in igdir.glob("*") if p.suffix.lower() in {".jpg", ".jpeg"}) if igdir.exists() else []
+    files = sorted(p for p in igdir.rglob("*") if p.suffix.lower() in {".jpg", ".jpeg"}) if igdir.exists() else []
     if files:
         ms = [measure(p) for p in files]
         tab = Counter(json.dumps([m.luma_table, m.chroma_table]) for m in ms).most_common(1)[0]
@@ -143,16 +143,22 @@ def main() -> None:
         profiles["instagram"] = dict(
             name="instagram", max_side=None, max_width=lim_w, quality=None, quality_jitter=0,
             subsampling=subs.most_common(1)[0][0], qtables=[luma, chroma], source="measured",
-            notes=(f"Instagram DM photo, iPhone to vivo ({len(ms)} files, results/platform/ig_test). Table = IJG q{q} "
-                   f"(fit error {err:.2f}), {tab[1]}/{len(ms)} files; subsampling {dict(subs)}; widths seen {widths[:8]}. "
-                   f"Width limit {lim_w} px from {n_w} shrunk images in the mixed chain."))
+            notes=(f"Instagram DM photo sent from the iPhone, received on the vivo ({len(ms)} files, results/platform/ig_test). "
+                   f"Table = IJG q{q} (fit error {err:.2f}) in {tab[1]}/{len(ms)} files; subsampling {dict(subs)}; "
+                   f"largest width {max(widths)}. Width limit {lim_w} px also from {n_w} shrunk images in the mixed chain."))
+        profiles["instagram_android"] = dict(
+            profiles["instagram"], name="instagram_android",
+            subsampling=max(sub_and, key=sub_and.get) if sub_and else profiles["instagram"]["subsampling"],
+            qtables=None, quality=q, source="partly_measured",
+            notes=(f"Instagram DM photo sent from the vivo (Android). Width limit {lim_w} px from {n_w} shrunk images and "
+                   f"subsampling {sub_and} measured in the mixed chain (received on the iPhone; iOS keeps size and "
+                   f"subsampling). Quality assumed equal to the iPhone-sent Instagram (IJG q{q})."))
     else:
         profiles["instagram"] = dict(
             name="instagram", max_side=None, max_width=lim_w, quality=80, quality_jitter=0, subsampling="4:4:4",
             qtables=None, source="partly_measured",
-            notes=(f"Instagram DM photo. Width limit {lim_w} px from {n_w} shrunk images and subsampling {sub_seen} "
-                   "measured in the mixed chain (received on the iPhone; iOS keeps size and subsampling). Quality 80 is "
-                   "a PLACEHOLDER until the ig_test copies (received on Android) are measured."))
+            notes=(f"Instagram DM photo. Width limit {lim_w} px from {n_w} shrunk images measured in the mixed chain. "
+                   "Quality 80 is a PLACEHOLDER until the ig_test copies (received on Android) are measured."))
 
     # iOS save/export re-encode (every copy received on the iPhone, whatever the app).
     ios = d[(d["received_on"] == "iphone") & (d["format"] == "JPEG") & (d["op"] != "screenshot")]

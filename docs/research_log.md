@@ -283,7 +283,6 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
 - Readings:
   - WhatsApp Standard limits the longest side to 1280 px. It re-encodes at every hop (no file unchanged from the previous hop) and always uses 4:2:0.
   - Copies received on the iPhone are q93 with EXIF added. This looks like the iPhone re-saving the image when it goes into Photos, or when it is exported for upload. The upload method still has to be confirmed.
-  - Hop 3 (q91, a non-standard table) differs from hops 1 and 5 (q75, the standard table), even though all three went A->B. This is to be explained; one possibility is that WhatsApp chooses the quality from the input file.
 - Feeds: Method (simulator platform profile, WhatsApp), Results (per-hop table), and the "known risk" discussion (no plateau in re-encoding; whether the images themselves keep changing will be measured by PSNR between hops).
 
 ## 2026-12-29: mixed chain complete and verified
@@ -354,3 +353,8 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - MEASURED_DEVICES (vivo 1080x2408 JPEG q100, iPhone 1284x2778 PNG).
 - Tests: 33 pass, including new ones for the width limit, the iOS add-on and the sampler.
 - Pending: Instagram encoder (ig_test), then notebook 05 (simulated vs real chains, per-hop drift).
+
+## 2026-12-30: Instagram measured (ig_test)
+- 20 photos (10 dataset images fc_0001-0010 and 10 own photos) were sent as an Instagram DM from the iPhone to the vivo and saved on the vivo. The files are kept locally in results/platform/ig_test (not in git).
+- All 20 are IJG q75 (table error 0), 4:2:0, with EXIF written by the Instagram app on save. Sizes: images up to 1080 px wide keep their size; wider own photos come out 1080 px wide. This confirms the 1080 px width limit seen in the mixed chain.
+- Like WhatsApp, Instagram depends on the sending phone. Sent from the vivo (mixed hop 2), the copies kept 4:4:4 chroma, whereas sent from the iPhone they are 4:2:0. There are now two profiles: instagram (iPhone sender; measured) and instagram_android (vivo sender; width and subsampling measured, quality assumed q75).

@@ -26,7 +26,7 @@ def cfg():
 
 def test_platform_profiles_load():
     c = cfg()
-    assert set(c.platforms) == {"whatsapp", "whatsapp_android", "instagram", "telegram", "ios_export"}
+    assert set(c.platforms) == {"whatsapp", "whatsapp_android", "instagram", "instagram_android", "telegram", "ios_export"}
     assert all(p.source in {"placeholder", "measured", "partly_measured"} for p in c.platforms.values())
     assert c.platforms["whatsapp"].max_side == 1280 and c.platforms["instagram"].max_width == 1080
 

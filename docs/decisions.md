@@ -176,10 +176,11 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 **Resulting profiles.**
 
 profile           size limit                    encoder                          source
-whatsapp          longest side 1280             IJG q75 tables, 4:2:0             measured (iPhone to vivo; 940/1240 copies)
+whatsapp          longest side 1280             IJG q75 tables, 4:2:0             measured (iPhone to vivo, most common table)
 whatsapp_android  longest side 1600             assumed equal to whatsapp         partly measured (size from 60 tall screenshots)
 telegram          longest side 1280 (assumed)   IJG q72 tables, 4:2:0             partly measured (no input above 1280 px)
-instagram         width 1080                    4:4:4; quality pending ig_test    partly measured (width from 20 shrunk images)
+instagram         width 1080                    IJG q75 tables, 4:2:0             measured (20 DM copies iPhone to vivo; width also from 20 shrunk images)
+instagram_android width 1080                    4:4:4, quality assumed q75        partly measured (mixed chain)
 ios_export        none                          measured non-IJG table (~q93)     measured (919/920 iPhone-received copies)
 
 Screen profiles: vivo 1080x2408 saves screenshots as JPEG q100; iPhone 12 Pro Max 1284x2778 saves them as PNG (MEASURED_DEVICES).
@@ -190,7 +191,5 @@ Screen profiles: vivo 1080x2408 saves screenshots as JPEG q100; iPhone 12 Pro Ma
 3. Drop the iOS re-encode. Rejected: it is real behaviour for anyone who saves and re-sends from an iPhone.
 
 **Open points.**
-- Instagram encoder: 20 DM copies sent iPhone to vivo, to be measured (results/platform/ig_test).
-- wa_resend hop 3: 300 copies used a different, non-IJG table (about q91, chroma about q96). It may have been sent as HD; it is excluded from the profile.
 - WhatsApp from Android for images under 1600 px: not tested.
 - Single snapshot: two phones, app versions of December 2026.

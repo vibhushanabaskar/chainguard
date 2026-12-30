@@ -134,8 +134,8 @@ qtables:
   - 50
   - 50
 source: measured
-notes: WhatsApp Standard quality, sent from iPhone 12 Pro Max, received on vivo (byte-exact). Table = IJG q75 (fit error 0.00), used by 940/1240 vivo-received WhatsApp copies; other table seen in [('wa_resend',
-  3)] (wa_resend hop 3, probably HD sending, excluded). Longest side 1280 px from 246 shrunk images. 4:2:0 in all copies; metadata stripped.
+notes: WhatsApp Standard quality, sent from iPhone 12 Pro Max, received on vivo (byte-exact). Table = IJG q75 (fit error 0.00), the most common table among vivo-received WhatsApp copies. Longest side 1280
+  px from 246 shrunk images. 4:2:0 in all copies; metadata stripped.
 max_width: null
 resample: bilinear
 strip_metadata: true

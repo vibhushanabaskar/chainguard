@@ -35,3 +35,6 @@ Thumbs.db
 
 # downloaded papers (copyrighted)
 literature/
+
+# Instagram test copies (images: data stays out of git; measurements are in configs/platforms)
+results/platform/ig_test/
