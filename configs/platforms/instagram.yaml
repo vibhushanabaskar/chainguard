@@ -134,6 +134,7 @@ qtables:
   - 50
   - 50
   - 50
+size_rounding: round
 source: measured
 notes: 'Instagram DM photo sent from the iPhone, received on the vivo (20 files, results/platform/ig_test). Table = IJG q75 (fit error 0.00) in 20/20 files; subsampling {''4:2:0'': 20}; largest width 1080.
   Width limit 1080 px also from 20 shrunk images in the mixed chain.'

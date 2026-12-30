@@ -20,6 +20,7 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D13 | 2026-12-10 | Paired TrueFake subset instead of all 694 GB | Datasets |
 | D14 | 2026-12-11 | ForwardChain selection v2: content-matched subjects, no identifiable people | Datasets (ForwardChain) |
 | D15 | 2026-12-30 | Simulator calibration: platform profiles from Android-received hops, iOS re-encode as an add-on | Method (simulator) |
+| D16 | 2026-12-30 | Settings fitted hop by hop: WhatsApp rounds sizes down, Instagram-from-Android quality q45, originals read in sRGB | Method (simulator), Experimental setup |
 
 ---
 
@@ -180,7 +181,7 @@ whatsapp          longest side 1280             IJG q75 tables, 4:2:0           
 whatsapp_android  longest side 1600             assumed equal to whatsapp         partly measured (size from 60 tall screenshots)
 telegram          longest side 1280 (assumed)   IJG q72 tables, 4:2:0             partly measured (no input above 1280 px)
 instagram         width 1080                    IJG q75 tables, 4:2:0             measured (20 DM copies iPhone to vivo; width also from 20 shrunk images)
-instagram_android width 1080                    4:4:4, quality assumed q75        partly measured (mixed chain)
+instagram_android width 1080                    4:4:4, IJG q45 (fitted)           partly measured (mixed chain); quality fitted, see D16
 ios_export        none                          measured non-IJG table (~q93)     measured (919/920 iPhone-received copies)
 
 Screen profiles: vivo 1080x2408 saves screenshots as JPEG q100; iPhone 12 Pro Max 1284x2778 saves them as PNG (MEASURED_DEVICES).
@@ -193,3 +194,25 @@ Screen profiles: vivo 1080x2408 saves screenshots as JPEG q100; iPhone 12 Pro Ma
 **Open points.**
 - WhatsApp from Android for images under 1600 px: not tested.
 - Single snapshot: two phones, app versions of December 2026.
+
+## D16 (2026-12-30): Settings fitted hop by hop against the real copies
+
+**What.** Each simulator step was applied to the real copy of the previous hop and compared with the real copy of that hop (scripts/diagnose_hops.py, scripts/fit_hops.py; notebooks 05b and 05c; calibration images only). Three settings changed.
+
+1. **Size rounding.** WhatsApp, sent from either phone, rounds the resized short side down. That held in 147/147 shrunk images where rounding down and rounding to nearest give different sizes. Instagram rounds to nearest (5/5). New profile field size_rounding (floor for whatsapp and whatsapp_android, round otherwise).
+2. **Instagram sent from the vivo.** Its tables cannot be read, because the iPhone re-encodes what it receives. The assumed q75 gave a median PSNR of 35.7 dB to the real copies and kept nearly all fine detail, while the real copies lose about half of it.
+   - A grid search covered IJG quality 40-95, alone or after a Gaussian blur (sigma 0.25-1.0) or a downscale-and-back step (0.67-0.95). Every candidate was followed by the iOS export.
+   - The best fit is q45 with no smoothing: 36.6 dB, luminance 40.1 dB, high-frequency share 0.60 vs 0.54 real. A blur of 0.25-0.35 before q45 was no better (36.5-36.6 dB), so the simpler setting was kept.
+   - Even the best setting stays near 36.6 dB. The Android Instagram encoder is therefore only approximated, and this is reported as a limitation.
+3. **Colour.** Originals with an embedded colour profile (Display P3, Adobe RGB) are converted to sRGB before the first hop. That is what the apps send, and it was the better choice on those files (perceptual intent, 32.6 vs 31.5 dB median over the hop-1 exceptions).
+
+**Checked and kept.**
+- Bilinear resize for WhatsApp: best for most hop-1 cases, with bicubic close.
+- WhatsApp hop 1 is pixel-identical to the real copy for about half of the calibration originals (all unresized PNG originals).
+- Unresized JPEG originals match at 41-57 dB (they are decoded by a different JPEG decoder on the phone).
+- Large photos resized to 1280 px match at 20-37 dB pixel-wise. The phone's resampler is not pixel-aligned with Pillow's, and the iPhone's own photos also go through iOS colour and tone handling. Their fine-detail statistics still match (high-frequency share 0.949 real vs 0.949 simulated at hop 1 of wa_resend, notebook 05), and those statistics are what matters for detection.
+
+**Alternatives considered.**
+- Keep the assumed q75 for Instagram from Android. Rejected: it clearly under-states the damage.
+- Add a smoothing op. Rejected: no gain over q45 alone.
+- Fit the resampler kernel pixel by pixel. Not done: there is little to gain for the detector, the statistics already match, and the calibration set is small.

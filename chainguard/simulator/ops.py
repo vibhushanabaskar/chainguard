@@ -4,6 +4,7 @@ and returns (new image, metadata dict). Every op decodes its own output, so the 
 from __future__ import annotations
 
 import io
+import math
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -33,7 +34,8 @@ def platform_reencode(img: Image.Image, prof: PlatformProfile, rng: np.random.Ge
     if prof.max_width:
         scale = min(scale, prof.max_width / w)
     if scale < 1.0:
-        img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))), RESAMPLE[prof.resample])
+        rnd = math.floor if prof.size_rounding == "floor" else round
+        img = img.resize((max(1, rnd(w * scale + 1e-9)), max(1, rnd(h * scale + 1e-9))), RESAMPLE[prof.resample])
     kwargs = {"subsampling": SUBSAMPLING[prof.subsampling], "optimize": False}
     if prof.qtables:
         kwargs["qtables"] = prof.qtables

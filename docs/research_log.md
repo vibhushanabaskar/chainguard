@@ -415,3 +415,21 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   - (A) For the WhatsApp hop-1 exceptions: colour handling (none, sRGB perceptual, sRGB relative colorimetric) by resize filter (bilinear, bicubic, lanczos, box), at the real copy's size.
   - (B) For Instagram from the vivo: a smoothing step (Gaussian blur with sigma 0.25-1.0, or downscale by 0.67-0.95 and back) by IJG quality 40-95, each followed by the iOS export.
   - Tested on synthetic chains: it recovers the true setting (no smoothing, q75, 99 dB).
+
+## 2026-12-30: Fitting results (notebook 05c), profiles updated (D16)
+- WhatsApp hop 1: 49 of 99 calibration originals are not reproduced pixel for pixel.
+  - Unresized JPEG originals (500-1024 px) match at 41-57 dB. The phone decodes JPEG slightly differently.
+  - Large photos resized to 1280 px match at 20-37 dB. The resampler is not pixel-aligned with Pillow's, and the iPhone HEIC photos also go through iOS colour handling.
+  - Six images differed by one pixel in size. The measurements show WhatsApp always rounds the resized size down: 147/147 cases where floor and round differ, both phones. Instagram rounds to nearest (5/5).
+  - Bilinear was the best resize filter for most images, with bicubic close.
+  - For colour-profile originals, converting to sRGB with the perceptual intent was best.
+- Instagram sent from the vivo, 35 images:
+  - the best fit is IJG q45 with no extra smoothing, at 36.6 dB median PSNR to the real copy (35.7 dB at the earlier q75), luminance 40.1 dB, high-frequency share 0.60 (real 0.54);
+  - blur or rescale steps before the JPEG did not help;
+  - the remaining gap is reported as a limitation: the Android Instagram encoder is approximated, not reproduced.
+- Changes:
+  - PlatformProfile.size_rounding, set to floor for whatsapp and whatsapp_android;
+  - instagram_android quality 45 (scripts/build_platform_profiles.py, IG_ANDROID_QUALITY);
+  - profiles regenerated;
+  - 40 tests pass.
+- Next: re-run notebook 05 with the updated profiles and the sRGB loading, for the final validation numbers and figures.

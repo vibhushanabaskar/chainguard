@@ -133,9 +133,11 @@ qtables:
   - 50
   - 50
   - 50
+size_rounding: floor
 source: measured
 notes: WhatsApp Standard quality, sent from iPhone 12 Pro Max, received on vivo (byte-exact). Table = IJG q75 (fit error 0.00), the most common table among vivo-received WhatsApp copies. Longest side 1280
-  px from 246 shrunk images. 4:2:0 in all copies; metadata stripped.
+  px from 246 shrunk images. 4:2:0 in all copies; metadata stripped. Short side rounded by 'floor' (147/147 shrunk images where floor and round differ, both phones). Bilinear resize and pixel-exact output
+  for most unresized originals checked hop by hop (notebooks 05b/05c).
 max_width: null
 resample: bilinear
 strip_metadata: true

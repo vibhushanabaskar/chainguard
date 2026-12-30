@@ -26,6 +26,7 @@ class PlatformProfile:
     resample: str = "bilinear"
     strip_metadata: bool = True
     max_width: int | None = None       # width limit (Instagram DMs limit the width, not the longest side)
+    size_rounding: str = "round"       # how the resized size is rounded: round | floor (WhatsApp floors)
     source: str = "placeholder"        # placeholder | measured | partly_measured
     notes: str = ""
 

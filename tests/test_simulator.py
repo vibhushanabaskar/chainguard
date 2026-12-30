@@ -135,3 +135,13 @@ def test_ios_addon_inside_one_hop():
     seqs = [sample_ops(c, np.random.default_rng(i), k=4) for i in range(50)]
     plat = [op for s in seqs for op in s if op not in ("screenshot", "crop")]
     assert plat and all(op.endswith("+ios_export") for op in plat)
+
+
+def test_whatsapp_rounds_size_down():
+    import numpy as np
+    from PIL import Image
+    from chainguard.simulator.ops import platform_reencode
+    plats = load_platforms(ROOT / "configs/platforms")
+    im = Image.new("RGB", (1452, 1459), (120, 130, 140))      # 1452 * 1280 / 1459 = 1273.9 -> 1273 (as measured)
+    out, _ = platform_reencode(im, plats["whatsapp"], np.random.default_rng(0))
+    assert out.size == (1273, 1280)

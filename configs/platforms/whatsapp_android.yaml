@@ -133,6 +133,7 @@ qtables:
   - 50
   - 50
   - 50
+size_rounding: floor
 source: partly_measured
 notes: WhatsApp Standard sent from the vivo (Android). Longest side 1600 px measured from 60 shrunk images (tall screenshots); smaller images never exceeded 1280 px so the limit for them is not tested.
   Encoder tables could not be read (received on the iPhone, which re-encodes) and are assumed equal to the iPhone-sent WhatsApp tables.

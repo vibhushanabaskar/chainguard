@@ -138,4 +138,5 @@ source: measured
 notes: 'Re-encode by iOS (iPhone 12 Pro Max) when a received image is saved to Photos / shared out: closest IJG q93 (fit error 1.11, not an IJG table), 919/920 iPhone-received copies, EXIF added, no resize.
   Incoming chroma subsampling is kept (4:4:4 after Instagram); the simulator uses 4:2:0. Used as an add-on inside a hop (''<platform>+ios_export''), never as a hop on its own.'
 max_width: null
+size_rounding: round
 resample: bilinear

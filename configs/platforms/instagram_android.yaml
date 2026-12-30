@@ -2,12 +2,14 @@
 name: instagram_android
 max_side: null
 max_width: 1080
-quality: 75
+quality: 45
 quality_jitter: 0
 subsampling: '4:4:4'
 qtables: null
+size_rounding: round
 source: partly_measured
 notes: 'Instagram DM photo sent from the vivo (Android). Width limit 1080 px from 20 shrunk images and subsampling {''4:4:4'': 100} measured in the mixed chain (received on the iPhone; iOS keeps size and
-  subsampling). Quality assumed equal to the iPhone-sent Instagram (IJG q75).'
+  subsampling). Its tables cannot be read (the iPhone re-encodes what it receives), so IJG quality 45 was FITTED on the calibration images (notebook 05c: best median PSNR to the real copy, 36.6 dB vs 35.7
+  dB at the iPhone-sent q75; adding a blur or a rescale step did not help). Short side rounded by ''round'' (5/5 cases).'
 resample: bilinear
 strip_metadata: true

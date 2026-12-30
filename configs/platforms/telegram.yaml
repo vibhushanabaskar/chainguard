@@ -136,5 +136,6 @@ qtables:
 source: partly_measured
 notes: Telegram 'send as photo', iPhone to vivo. Table = IJG q72 (fit error 0.00), 200/200 copies. No input was larger than 1280 px, so the size limit is not tested; 1280 px is assumed.
 max_width: null
+size_rounding: round
 resample: bilinear
 strip_metadata: true

@@ -24,6 +24,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -40,6 +41,7 @@ RECEIVED_ON = {
     "screenshot": {1: "vivo", 2: "vivo", 3: "iphone", 4: "iphone", 5: "vivo"},
 }
 OTHER = {"vivo": "iphone", "iphone": "vivo"}
+IG_ANDROID_QUALITY = 45   # fitted in notebook 05c (scripts/fit_hops.py), calibration images only
 
 
 def load(meas: Path) -> tuple[pd.DataFrame, dict]:
@@ -74,6 +76,21 @@ def size_limit(rows: pd.DataFrame, col: str) -> tuple[int | None, int]:
     return int(shrunk[col].max()), len(shrunk)
 
 
+def rounding_rule(rows: pd.DataFrame) -> tuple[str, int, int]:
+    """How the shrunk image's short side is rounded: 'floor' or 'round', decided on the shrunk images where the two
+    rules give different sizes. Returns (rule, cases where floor was right, cases where the rules differ)."""
+    sh = rows[(rows["prev_max"] > rows["max_side"] + 1)]
+    if sh.empty:
+        return "round", 0, 0
+    big = sh[["prev_w", "prev_h"]].max(axis=1); small = sh[["prev_w", "prev_h"]].min(axis=1)
+    exact = small * sh["max_side"] / big
+    out_small = sh[["width", "height"]].min(axis=1)
+    differ = np.floor(exact) != np.round(exact)
+    n_floor = int(((np.floor(exact) == out_small) & differ).sum())
+    n = int(differ.sum())
+    return ("floor" if n and n_floor > n / 2 else "round"), n_floor, n
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--meas", default="results/platform")
@@ -94,13 +111,17 @@ def main() -> None:
     luma, chroma, n, tot = common_table(tables, sorted(set(zip(wa["chain"], wa["hop"]))))
     q, err = estimate_quality(luma)
     lim, n_shrunk = size_limit(wa, "max_side")
+    wa_all = hops_of("whatsapp")
+    rule, n_fl, n_df = rounding_rule(wa_all)
     profiles["whatsapp"] = dict(
         name="whatsapp", max_side=lim, quality=None, quality_jitter=0, subsampling="4:2:0", qtables=[luma, chroma],
-        source="measured",
+        size_rounding=rule, source="measured",
         notes=(f"WhatsApp Standard quality, sent from iPhone 12 Pro Max, received on vivo (byte-exact). Table = IJG q{q} "
                f"(fit error {err:.2f}), the most common table among vivo-received WhatsApp copies. "
                f"Longest side {lim} px from {n_shrunk} shrunk images. "
-               f"4:2:0 in all copies; metadata stripped."))
+               f"4:2:0 in all copies; metadata stripped. Short side rounded by '{rule}' ({n_fl}/{n_df} shrunk images "
+               f"where floor and round differ, both phones). Bilinear resize and pixel-exact output for most "
+               f"unresized originals checked hop by hop (notebooks 05b/05c)."))
 
     # WhatsApp sent from the vivo: only its size rule is measurable (copies received on the iPhone were re-encoded by iOS).
     wa_and = hops_of("whatsapp", sender="vivo")
@@ -130,6 +151,8 @@ def main() -> None:
     # Encoder sent from the vivo: only its subsampling is visible (iOS keeps it), quality assumed equal.
     ig = hops_of("instagram")
     lim_w, n_w = size_limit(ig, "width")
+    ig_rule, ig_fl, ig_df = rounding_rule(ig.assign(max_side=ig["width"], prev_max=ig["prev_w"]))
+    ig_n = ig_df - ig_fl if ig_rule == "round" else ig_fl
     sub_and = ig[ig["sender"] == "vivo"]["subsampling"].value_counts().to_dict()
     igdir = meas / "ig_test"
     files = sorted(p for p in igdir.rglob("*") if p.suffix.lower() in {".jpg", ".jpeg"}) if igdir.exists() else []
@@ -142,17 +165,20 @@ def main() -> None:
         widths = sorted({m.width for m in ms})
         profiles["instagram"] = dict(
             name="instagram", max_side=None, max_width=lim_w, quality=None, quality_jitter=0,
-            subsampling=subs.most_common(1)[0][0], qtables=[luma, chroma], source="measured",
+            subsampling=subs.most_common(1)[0][0], qtables=[luma, chroma], size_rounding=ig_rule, source="measured",
             notes=(f"Instagram DM photo sent from the iPhone, received on the vivo ({len(ms)} files, results/platform/ig_test). "
                    f"Table = IJG q{q} (fit error {err:.2f}) in {tab[1]}/{len(ms)} files; subsampling {dict(subs)}; "
                    f"largest width {max(widths)}. Width limit {lim_w} px also from {n_w} shrunk images in the mixed chain."))
         profiles["instagram_android"] = dict(
             profiles["instagram"], name="instagram_android",
             subsampling=max(sub_and, key=sub_and.get) if sub_and else profiles["instagram"]["subsampling"],
-            qtables=None, quality=q, source="partly_measured",
+            qtables=None, quality=IG_ANDROID_QUALITY, source="partly_measured",
             notes=(f"Instagram DM photo sent from the vivo (Android). Width limit {lim_w} px from {n_w} shrunk images and "
                    f"subsampling {sub_and} measured in the mixed chain (received on the iPhone; iOS keeps size and "
-                   f"subsampling). Quality assumed equal to the iPhone-sent Instagram (IJG q{q})."))
+                   f"subsampling). Its tables cannot be read (the iPhone re-encodes what it receives), so IJG quality "
+                   f"{IG_ANDROID_QUALITY} was FITTED on the calibration images (notebook 05c: best median PSNR to the "
+                   f"real copy, 36.6 dB vs 35.7 dB at the iPhone-sent q{q}; adding a blur or a rescale step did not "
+                   f"help). Short side rounded by '{ig_rule}' ({ig_n}/{ig_df} cases)."))
     else:
         profiles["instagram"] = dict(
             name="instagram", max_side=None, max_width=lim_w, quality=80, quality_jitter=0, subsampling="4:4:4",
@@ -174,7 +200,7 @@ def main() -> None:
 
     out.mkdir(parents=True, exist_ok=True)
     for name, p in profiles.items():
-        p.setdefault("max_width", None); p.setdefault("resample", "bilinear"); p.setdefault("strip_metadata", True)
+        p.setdefault("max_width", None); p.setdefault("size_rounding", "round"); p.setdefault("resample", "bilinear"); p.setdefault("strip_metadata", True)
         (out / f"{name}.yaml").write_text(
             "# Generated by scripts/build_platform_profiles.py from ForwardChain measurements. Do not edit by hand.\n"
             + yaml.safe_dump(p, sort_keys=False, width=200), encoding="utf-8")

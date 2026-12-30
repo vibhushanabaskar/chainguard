@@ -34,7 +34,7 @@ def test_forward_resends_the_app_copy():
 def test_screenshot_chain_geometry():
     hops = simulate_real_chain(img(), "screenshot", cfg(), np.random.default_rng(0))
     assert hops[1].stored.size == (1080, 2408) and hops[1].screenshot_so_far
-    assert hops[2].stored.size == (718, 1600)            # WhatsApp from the vivo: longest side 1600
+    assert hops[2].stored.size == (717, 1600)            # WhatsApp from the vivo: longest side 1600, size rounded down
     assert hops[3].stored.size == (1284, 2778)
     assert max(hops[4].stored.size) == 1280               # WhatsApp from the iPhone: longest side 1280
     assert not hops[0].screenshot_so_far
