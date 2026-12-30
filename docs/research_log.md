@@ -616,3 +616,23 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - at most 2 training runs per session; finished runs are skipped;
   - results go to results/main/<run_id>/ on Drive.
 - Test added: every training config builds, run ids are distinct, and the predict extras appear only when a hop head exists. Model and baseline tests pass.
+
+## 2026-12-31: Notebook 09, session 1 (L4 GPU, 12 CPUs): seed 0 re-test, seed 1, noctt
+- Machine: L4, bf16, about 28-32 trajectories/s, similar to the A100. Copying the shards took 1,044 s. Both trainings ran the full 4,910 steps.
+- seed 0 re-test: identical to notebook 08 (AUC to 3 decimals; clean threshold 2.859 vs 2.855).
+- seed 1 (clean threshold 4.273), AUC:
+  - real chains: 0.995-1.000;
+  - simulated to hop 10: wa_resend ≥ 0.996, mixed ≥ 0.987, screenshot ≥ 0.983, random ≥ 0.977.
+  - FPR 0.00-0.05.
+  - TPR at the clean threshold collapses on screenshot chains: real screenshot 1.00 → 0.04 at hop 4; simulated screenshot 0.00 from hop 7; random 0.14 at hop 10.
+- noctt (clean threshold 3.385):
+  - AUC is equal to seed 0 within 0.01 at every hop and chain (simulated random hop 10: 0.973 vs 0.974).
+  - TPR on screenshot chains is lower than seed 0: real screenshot hop 5 at 0.39 vs 0.65; simulated screenshot hop 10 at 0.03 vs 0.17.
+- Reading:
+  - CTT does not change the ranking (AUC). Any CTT effect must be looked for in the threshold-dependent numbers and in hop estimation, against the seed spread.
+  - The seed spread of the fixed-threshold TPR is large, which motivates D24 (hop-conditioned threshold).
+- Added:
+  - eval_baselines.py --cal-chains writes cal_scores.csv: calibration real photos with their real and simulated chains, with hop_pred and shot_prob;
+  - scripts/hop_threshold.py (HCT, D24) writes per_hop_hct.csv and hct_cells.json; tests/test_hop_threshold.py;
+  - notebook 09 now re-tests finished runs with calibration chains and applies HCT after every test.
+- 66 tests pass.

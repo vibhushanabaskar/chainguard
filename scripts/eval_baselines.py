@@ -131,6 +131,9 @@ def main() -> None:
     ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--merge", default=None, help="earlier output dir: keep its rows for detectors not re-run")
+    ap.add_argument("--cal-chains", action="store_true",
+                    help="also score the real and simulated chains of the calibration real photos (cal_scores.csv), "
+                         "used to fit hop-conditioned thresholds (scripts/hop_threshold.py)")
     a = ap.parse_args()
     root, out, wdir = Path(a.root), Path(a.out), Path(a.weights)
     out.mkdir(parents=True, exist_ok=True)
@@ -163,6 +166,17 @@ def main() -> None:
             cal_scores[d].append(v)
     thr = {d: {"native": 0.0, "clean": float(np.quantile(v, 0.95))} for d, v in cal_scores.items()}
     print("thresholds:", {d: {k: round(v, 3) for k, v in t.items()} for d, t in thr.items()}, flush=True)
+
+    if a.cal_chains:                                     # calibration split only: never test images
+        crow, t0 = [], time.time()
+        for m in cal_real.itertuples():
+            for src, chain, hop, img in copies_for(m, root, recv, cfg, a.k, a.seed):
+                ex = {}
+                for d, v in score(models, img, a.device, ex).items():
+                    crow.append({"detector": d, "source": src, "chain": chain, "hop": hop, "image_id": m.image_id,
+                                 "src_tag": m.source, "score": v, **ex.get(d, {})})
+        pd.DataFrame(crow).to_csv(out / "cal_scores.csv", index=False)
+        print(f"calibration chains: {len(crow)} scores from {len(cal_real)} real photos, {time.time() - t0:.0f}s", flush=True)
 
     test = man[man["split"] == "test"]
     if a.max:

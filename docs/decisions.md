@@ -28,6 +28,7 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D21 | 2026-12-30 | Training protocol: on-the-fly calibrated trajectories, 3 views per original, grid-aligned crops | Experimental setup (training) |
 | D22 | 2026-12-30 | Test every method with its final checkpoint (fixed budget); validation only monitors | Experimental setup |
 | D23 | 2026-12-30 | Seeds and ablation set: 3 seeds of ChainGuard; no CTT, beta 0, no hop head, calibrated cls-only | Experiments (ablations) |
+| D24 | 2026-12-31 | Hop-conditioned decision threshold (HCT) fitted on calibration real photos and their chains | Method (decision rule), Results |
 
 ---
 
@@ -324,3 +325,26 @@ The result is hop 0. Validation uses the same preparation with fixed seeds.
 **Not yet run.** CTT feeding only the hop head (ctt_to_film false), other beta values, and the baselines with generic chains or JPEG+blur. These come after this set, if time allows.
 
 **Also changed.** For trained checkpoints, the test now saves the expected hop and screenshot probability with every score. These are used to study a hop-aware decision threshold without retraining.
+
+## D24 (2026-12-31): Hop-conditioned decision threshold (HCT)
+
+**Observation (notebook 09).** AUC stays at 0.97-1.00 to hop 10 for seed 0, seed 1 and noctt. The TPR at the fixed clean threshold collapses on screenshot chains, and how much depends on the seed:
+- seed 0: simulated screenshot hop 10 at 0.17;
+- seed 1 (clean threshold 4.27 vs 2.86): 0.00 from hop 7, and the real screenshot chain at 0.04 at hop 4.
+
+Real and fake scores both drift down with the hop, so the ranking holds but one threshold cannot serve every hop.
+
+**Choice.** The threshold becomes a function of the sharing state the model itself predicts: t(round(ĥ), ŝ > 0.5).
+- ĥ is the expected hop from the CORAL head and ŝ the screenshot probability.
+- Each cell is the 95th percentile of real-photo scores (target FPR 5%).
+- It is fitted only on the ForwardChain calibration real photos, with their real chains and simulated chains to hop 10. No fakes and no test images are used.
+- Sparse cells borrow the nearest hop bins until 40 scores are reached.
+- It needs no retraining, so it applies to every run that has a hop head.
+
+**Alternatives.**
+- One fixed threshold. Rejected: shown to fail on deep screenshot chains.
+- A threshold per true hop. Rejected: the true hop is unknown at test time.
+- Score recalibration trained on fakes, e.g. Platt scaling per hop. Rejected: needs fake calibration data from the test domain.
+- Fitting on TrueFake validation. Rejected: that is a different real-photo domain (only FORLAB/FFHQ).
+
+**Reported.** Per-hop TPR, FPR and balanced accuracy under the fixed threshold and under HCT. AUC is unchanged by any threshold. Runs without a hop head (nohop, calibcls) can only use the fixed threshold, which is part of the argument for the hop head.
