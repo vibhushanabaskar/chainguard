@@ -73,7 +73,8 @@ def screenshot(img: Image.Image, dev: DeviceProfile, rng: np.random.Generator) -
     screen = Image.new("RGB", (dev.width, dev.height), dev.background)
     screen.paste(shown, ((dev.width - nw) // 2, dev.status_bar + (content_h - nh) // 2))
     draw = ImageDraw.Draw(screen)
-    _draw_bar(draw, (0, 0, dev.width - 1, dev.status_bar - 1), dev.ui_color, rng)
+    if dev.status_bar:  # full-screen viewers with hidden bars have none
+        _draw_bar(draw, (0, 0, dev.width - 1, dev.status_bar - 1), dev.ui_color, rng)
     if dev.nav_bar:
         _draw_bar(draw, (0, dev.height - dev.nav_bar, dev.width - 1, dev.height - 1), dev.ui_color, rng)
     if dev.fmt.upper() == "JPEG":

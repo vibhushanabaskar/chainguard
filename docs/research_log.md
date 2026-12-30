@@ -276,7 +276,6 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
   hop  received on    max side (max)  JPEG quality  IJG table error  subsampling  EXIF kept  median bytes
   1    B vivo         1280            75            0.00             4:2:0        no         117.7 KB
   2    A iPhone       1280            93            1.11             4:2:0        yes        157.5 KB
-  3    B vivo         1280            91            3.52             4:2:0        no         123.8 KB
   4    A iPhone       1280            93            1.11             4:2:0        yes        161.3 KB
   5    B vivo         1280            75            0.00             4:2:0        no         116.2 KB
 
@@ -358,3 +357,20 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
 - 20 photos (10 dataset images fc_0001-0010 and 10 own photos) were sent as an Instagram DM from the iPhone to the vivo and saved on the vivo. The files are kept locally in results/platform/ig_test (not in git).
 - All 20 are IJG q75 (table error 0), 4:2:0, with EXIF written by the Instagram app on save. Sizes: images up to 1080 px wide keep their size; wider own photos come out 1080 px wide. This confirms the 1080 px width limit seen in the mixed chain.
 - Like WhatsApp, Instagram depends on the sending phone. Sent from the vivo (mixed hop 2), the copies kept 4:4:4 chroma, whereas sent from the iPhone they are 4:2:0. There are now two profiles: instagram (iPhone sender; measured) and instagram_android (vivo sender; width and subsampling measured, quality assumed q75).
+
+## 2026-12-30: Simulator validation pipeline (notebook 05)
+- chainguard/eval/calibration.py re-creates each real chain with the calibrated simulator, on the same route:
+  - which phone sent each hop and which received it;
+  - "+ios_export" for copies stored on the iPhone;
+  - a forward resends the app copy unchanged.
+  The same chains are also run through a generic, un-calibrated simulator (JPEG q 60-95, a random size limit of 1024-2048, generic screens), the kind of augmentation used in prior work.
+- Per copy, on the picture area only (for screenshots, the box where the picture sits, refined at full resolution):
+  - PSNR vs the original at the copy's size;
+  - PSNR vs the previous hop, at the smaller of the two sizes;
+  - share of high-frequency luminance energy kept (above 0.25 cycles/px, relative to the original at the same size);
+  - max side;
+  - bytes;
+  - PSNR between the simulated and the real copy of the same hop.
+- scripts/validate_simulator.py writes per_image.csv, summary.csv, closeness.csv (mean absolute gap to the real curve, calibrated vs generic) and one figure per chain. It runs on the calibration split only (the test images stay untouched); fc_0260 and fc_0262 (duplicates) are skipped.
+- Checked on the laptop with synthetic chains (made by the simulator with another seed): the calibrated copies matched the "real" ones, and the generic ones were clearly further away. 5 new unit tests; 38 tests pass.
+- Small fix: a screen profile without a status bar (the measured full-screen viewers) no longer breaks the screenshot op.

@@ -105,13 +105,11 @@ def fingerprint(path: str | Path, size: int = 32, trim: bool = True) -> np.ndarr
     return _fp(rgb, size)
 
 
-def fit_crops(rgb: np.ndarray, aspect: float, scales=(1.0, 0.95, 0.9, 0.85, 0.8),
+def fit_boxes(H: int, W: int, aspect: float, scales=(1.0, 0.95, 0.9, 0.85, 0.8),
               shifts=tuple(np.linspace(-0.08, 0.08, 9))):
-    """Crops of a screenshot where a picture of the given aspect ratio (w/h) would sit if a gallery shows it
-    full screen: fitted to the screen, centred, at a few scales (a screenshot of a screenshot is a bit smaller)
-    and small shifts along the free axis (status bar, viewer offsets). Works however plain or dark the picture is,
-    because it does not look for the picture's edges."""
-    H, W = rgb.shape[:2]
+    """Boxes (x0, y0, x1, y1) where a picture of the given aspect ratio (w/h) would sit if a gallery shows it full
+    screen on an H x W screen: fitted, centred, at a few scales (a screenshot of a screenshot is a bit smaller) and
+    small shifts along the free axis (status bar, viewer offsets)."""
     for sc in scales:
         if W / H < aspect:                       # width-limited (landscape/square picture on a portrait screen)
             w = W * sc; h = w / aspect; free = "y"
@@ -123,7 +121,14 @@ def fit_crops(rgb: np.ndarray, aspect: float, scales=(1.0, 0.95, 0.9, 0.85, 0.8)
             x0, y0 = int(round(max(0, x))), int(round(max(0, y)))
             x1, y1 = int(round(min(W, x0 + w))), int(round(min(H, y0 + h)))
             if x1 - x0 >= 8 and y1 - y0 >= 8:
-                yield rgb[y0:y1, x0:x1]
+                yield x0, y0, x1, y1
+
+
+def fit_crops(rgb: np.ndarray, aspect: float, **kw):
+    """The fit_boxes crops of a screenshot array. Works however plain or dark the picture is, because it does not
+    look for the picture's edges."""
+    for x0, y0, x1, y1 in fit_boxes(rgb.shape[0], rgb.shape[1], aspect, **kw):
+        yield rgb[y0:y1, x0:x1]
 
 
 def match(originals: list[Path], received: list[Path], min_score: float = 0.85, min_margin: float = 0.05,
