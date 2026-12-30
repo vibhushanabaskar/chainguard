@@ -90,7 +90,12 @@ def main() -> None:
     run_id = C["run_id"].format(seed=seed)
     set_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    amp_dtype = torch.bfloat16 if C.get("amp", "bf16") == "bf16" else torch.float16
+    want = C.get("amp", "auto")                     # bf16 on A100/L4; fp16 + loss scaling on T4 (no fast bf16)
+    if want == "auto":
+        want = "bf16" if (device == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False)) else "fp16"
+    amp_dtype = torch.bfloat16 if want == "bf16" else torch.float16
+    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and amp_dtype == torch.float16))
+    print("mixed precision:", want if device == "cuda" else "off (cpu)", flush=True)
 
     # ---- data
     D = C["data"]
@@ -158,9 +163,10 @@ def main() -> None:
                                       b["traj"].to(device), alpha=L.get("alpha", 0.5) if mcfg.use_hop_head else 0.0,
                                       beta=L.get("beta", 0.5))
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        scaler.scale(loss).backward()
+        scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(lora + heads, 1.0)
-        opt.step(); sched.step(); step += 1
+        scaler.step(opt); scaler.update(); sched.step(); step += 1
         if step % int(C.get("log_every", 50)) == 0:
             rate = (step - start_step) * bt / (time.time() - t0)
             print(f"step {step}/{total} loss {loss.item():.4f} {parts} lr {sched.get_last_lr()[0]:.2e} {rate:.1f} traj/s", flush=True)

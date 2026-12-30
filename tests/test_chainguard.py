@@ -115,3 +115,14 @@ def test_coral_loss_and_kl():
     assert coral_loss(z, torch.tensor([2])) < 1e-3
     assert coral_loss(z, torch.tensor([8])) > 1.0
     assert bernoulli_kl(torch.tensor([0.3]), torch.logit(torch.tensor([0.3]))).abs() < 1e-5
+
+
+def test_forward_and_backward_under_autocast():
+    """Regression: under AMP the DCT conv returned half precision and the histogram scatter failed (notebook 07)."""
+    m = ChainGuard(ChainGuardConfig(), vision_model=tiny_vision())
+    x = torch.rand(2, 3, 224, 224)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        out = m(x)
+    h = m.ctt.histograms(x)
+    assert h.dtype == torch.float32 and torch.allclose(h.sum(-1), torch.ones(2, 64), atol=1e-4)
+    out["logit"].float().sum().backward()

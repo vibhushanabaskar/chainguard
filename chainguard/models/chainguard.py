@@ -52,8 +52,10 @@ class CompressionTraceTokens(nn.Module):
     @torch.no_grad()
     def histograms(self, rgb01: torch.Tensor) -> torch.Tensor:
         """[B, 64, nb] normalised histograms of the orthonormal DCT coefficients of (Y - 128), Y in 0..255."""
+        rgb01 = rgb01.float()
         y = (0.299 * rgb01[:, 0] + 0.587 * rgb01[:, 1] + 0.114 * rgb01[:, 2]) * 255.0 - 128.0
-        coef = F.conv2d(y[:, None].float(), self.basis, stride=8)                 # [B, 64, H/8, W/8]
+        with torch.autocast(device_type=y.device.type, enabled=False):           # exact float32 DCT under AMP
+            coef = F.conv2d(y[:, None], self.basis.float(), stride=8)            # [B, 64, H/8, W/8]
         B = coef.shape[0]
         v = coef.flatten(2)                                                       # [B, 64, N]
         n_blocks = v.shape[-1]
@@ -64,7 +66,7 @@ class CompressionTraceTokens(nn.Module):
         idx_hi = torch.where(v > self.R, torch.full_like(idx_lo, self.nb - 1), (idx_lo + 1).clamp(max=self.nb - 1))
         idx_lo = torch.where(v > self.R, torch.full_like(idx_lo, self.nb - 1), idx_lo)
         w_hi = torch.where((v < -self.R) | (v > self.R), torch.zeros_like(w_hi), w_hi)
-        h = torch.zeros(B, 64, self.nb, device=v.device)
+        h = torch.zeros(B, 64, self.nb, device=v.device, dtype=v.dtype)
         h.scatter_add_(2, idx_lo, 1 - w_hi)
         h.scatter_add_(2, idx_hi, w_hi)
         return h / n_blocks

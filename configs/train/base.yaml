@@ -4,7 +4,7 @@
 run_id: chainguard_truefake_full_s{seed}
 seed: 0
 out_root: ${CHAINGUARD_OUT}
-amp: bf16
+amp: auto                            # bf16 where supported (A100), else fp16 with loss scaling (T4)
 workers: 10
 data:
   truefake: ${TRUEFAKE_DIR}

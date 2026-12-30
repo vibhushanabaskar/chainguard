@@ -540,3 +540,13 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - about 5 trajectories/s in one CPU process, so roughly 40-50/s is expected with 10 Colab workers, about an hour for 5 epochs.
 - eval_baselines.py --checkpoints scores a trained checkpoint on ForwardChain hop by hop, like the published detectors.
 - 62 tests pass.
+- Notebook 07, first dev run (T4, 2 CPUs):
+  - data loading worked: 320 train and 80 validation items, 200 ForwardChain sources excluded;
+  - CLIP ViT-B/16 loaded; the text-encoder keys reported as unexpected are expected, since only the vision tower is used;
+  - 87.4M parameters in total, 1.56M trainable (LoRA, CTT and heads), CTT 273k.
+- First step failed: under autocast the DCT convolution returned half precision and the histogram scatter_add needs matching dtypes.
+- Fix:
+  - the CTT histogram runs in float32 with autocast disabled (the DCT is exact);
+  - precision is picked automatically: bf16 where the GPU supports it natively (A100), otherwise fp16 with GradScaler loss scaling (T4);
+  - regression test added (forward and backward under CPU bf16 autocast).
+- 63 tests pass.
