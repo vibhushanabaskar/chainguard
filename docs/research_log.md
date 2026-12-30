@@ -456,3 +456,34 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - Platform-only chains have already levelled off by hop 5, so further real hops would add little new information.
   - Hops 6-10 are produced by the validated simulator, and real-data evaluation stays at hops 0-5 on the 200 test images.
   - The plateau also means the hop count of a WhatsApp-only chain is hard to tell apart after hop 1-2. Hop-estimation MAE is reported per chain type with this in mind (Results, Discussion).
+
+## 2026-12-30: Training data decided (D17), published detectors per hop (notebook 06), CTT proposed (D18)
+- Training data: TrueFake pre-social partitions (D17), with the ForwardChain source images excluded. Planned held-out generators: FLUX.1, SD 3, StyleGAN 1-3.
+- chainguard/models/baselines.py runs three published detectors with their released weights and their own test-time preprocessing, read from each repository's code (D19):
+  - UnivFD (Ojha et al., CVPR 2023): OpenAI CLIP ViT-L/14 image embedding plus a linear layer (fc_weights.pth); centre crop 224, no resize, CLIP normalisation.
+  - NPR (Tan et al., CVPR 2024): residual x - up(down(x)) (nearest, factor 0.5) into a ResNet-50 truncated after layer2 (NPR.pth); native resolution cropped to even size; ImageNet normalisation.
+  - R50-E2P (TrueFake, IJCNN 2025): torchvision ResNet-50 with a stride-1 7x7 stem, a 2048-128 bottleneck and a prototype scoring layer (best.pt, bare state_dict); native resolution; ImageNet normalisation.
+    - The score is a logit trained with BCEWithLogits, positive = fake, so the threshold is 0.
+    - Its scoring layer is checked against the repository's formula in a unit test.
+    - It was trained on TrueFake StyleGAN2, SDXL, FFHQ and FORLAB, so its results are also given without the FORLAB and SDXL ForwardChain sources.
+- NPR and R50-E2P inputs are centre-cropped to at most 1024 px per side (memory).
+- chainguard/eval/metrics.py:
+  - rank-based AUC (equal to scikit-learn's in a test);
+  - TPR, FPR and balanced accuracy at a threshold;
+  - percentile bootstrap 95% CIs (1000 resamples within each class);
+  - forwarding half-life.
+- scripts/eval_baselines.py (notebook 06, T4 GPU), on the ForwardChain test split:
+  - real copies, hops 0-5;
+  - calibrated simulated copies to hop 10 on the wa_resend, mixed and screenshot routes (repeated cyclically) and on random chains with the training op mix.
+  - Thresholds: native (0), and "clean", fixed at 5% FPR on the calibration-split real originals.
+- Proposed component, Compression-Trace Tokens (D18): block-DCT coefficient histograms turned into a few tokens for the hop head and FiLM, plus JPEG-grid-aligned crops. About 0.2M parameters.
+- ChainGuard model written (chainguard/models/chainguard.py, losses.py):
+  - HF CLIP ViT-B/16, frozen, with peft LoRA r8 on q/v.
+  - CTT branch: fixed orthonormal 8x8 block DCT of luminance; linear-interpolated integer-bin histograms over -32..32 plus 2 overflow bins, per frequency; square root; shared bin projection plus frequency embedding; MLP to 2 tokens of 192. 273k parameters, about 0.3% of the ViT-B/16 backbone.
+  - CORAL hop head (10 cumulative logits) with a screenshot logit.
+  - FiLM from [hop distribution, screenshot probability, CTT], zero-initialised (identity at start).
+  - Ablation switches: use_ctt, ctt_to_film, use_film, use_hop_head.
+  - Loss: BCE + alpha (CORAL + screenshot BCE) + beta, where beta weighs, over ordered pairs of the same trajectory, (1 - cos to the stop-gradient lower-hop feature) + KL(stop-gradient q_lower || q_higher) on real/fake.
+- A unit test checks the physical cue CTT relies on. After a JPEG save with a flat step-6 table, 78% of the (1,1)-frequency histogram mass falls exactly on multiples of 6, against under 30% in the unsaved image.
+- Training-data trap to handle in the loader (planned decision): TrueFake FORLAB reals are camera JPEGs, while the generated images are PNG. A model could learn "JPEG history = real". All training originals of both classes will be resized to a common size range and saved as high-quality JPEG before the chain, so format is not a cue.
+- 54 tests pass.

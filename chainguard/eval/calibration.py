@@ -75,12 +75,19 @@ class SimCopy:
     screenshot_so_far: bool
 
 
-def simulate_real_chain(img: Image.Image, chain: str, cfg: SimulatorConfig, rng: np.random.Generator) -> list[SimCopy]:
+def chain_ops(chain: str, k: int | None = None) -> list[str]:
+    """The real chain's route, repeated cyclically to k hops (used to extend real routes beyond the 5 measured hops)."""
+    ops = CHAIN_OPS[chain]
+    return ops if k is None else [ops[i % len(ops)] for i in range(k)]
+
+
+def simulate_real_chain(img: Image.Image, chain: str, cfg: SimulatorConfig, rng: np.random.Generator,
+                        k: int | None = None) -> list[SimCopy]:
     """Calibrated re-creation of a real chain. The app copy (`delivered`) and the stored copy are tracked
     separately, because a forward resends the app copy while iOS re-encodes only what it stores."""
     delivered = stored = img.convert("RGB")
     shot, out = False, []
-    for op in CHAIN_OPS[chain]:
+    for op in chain_ops(chain, k):
         parts = op.split("+")
         head, extra = parts[0], parts[1:]
         nbytes = None

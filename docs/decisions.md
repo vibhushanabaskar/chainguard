@@ -21,6 +21,9 @@ Experimental-setup sections, and answer "why didn't you do X?" reviewer question
 | D14 | 2026-12-11 | ForwardChain selection v2: content-matched subjects, no identifiable people | Datasets (ForwardChain) |
 | D15 | 2026-12-30 | Simulator calibration: platform profiles from Android-received hops, iOS re-encode as an add-on | Method (simulator) |
 | D16 | 2026-12-30 | Settings fitted hop by hop: WhatsApp rounds sizes down, Instagram-from-Android quality q45, originals read in sRGB | Method (simulator), Experimental setup |
+| D17 | 2026-12-30 | Training data: TrueFake pre-social partitions; unseen generators held out | Experimental setup (training data) |
+| D18 | 2026-12-30 | Compression-Trace Tokens (CTT): block-DCT histogram tokens + JPEG-grid-aligned crops feeding the hop head (proposed) | Method |
+| D19 | 2026-12-30 | Baselines run as released: thresholds native and fixed on calibration real originals (5% FPR) | Experimental setup (baselines) |
 
 ---
 
@@ -216,3 +219,45 @@ Screen profiles: vivo 1080x2408 saves screenshots as JPEG q100; iPhone 12 Pro Ma
 - Keep the assumed q75 for Instagram from Android. Rejected: it clearly under-states the damage.
 - Add a smoothing op. Rejected: no gain over q45 alone.
 - Fit the resampler kernel pixel by pixel. Not done: there is little to gain for the detector, the statistics already match, and the calibration set is small.
+
+## D17 (2026-12-30): Training data is TrueFake
+
+**Choice.** ChainGuard and the trained baselines are trained on the TrueFake pre-social partitions (paired subset, D13).
+- Real: FORLAB and FFHQ.
+- Fake: a subset of the generators, while the others are held out for cross-generator tests. Planned: train on SD 1.5, SD 2 and SDXL; hold out FLUX.1 and SD 3 (newer diffusion) and StyleGAN 1-3 (GANs). The final split is recorded with the data loader.
+- The ForwardChain source images (source_member, D14) are excluded from training and validation.
+
+**Why.**
+- TrueFake has several diffusion and GAN generators, so held-out generators can be tested within one dataset.
+- Every original has its Facebook, Telegram and Twitter copies, which gives an external real-sharing test with exact pairs.
+- It is the same data family as the ForwardChain fakes, so hop effects are not confounded with a dataset change.
+- TrueFake's own paper trains on these partitions.
+
+**Alternative.** GenImage SD V1.4, the common protocol. It is kept for cross-generator testing where its validation folders are available.
+
+## D18 (2026-12-30): Compression-Trace Tokens (proposed component)
+
+**Problem.** A CLIP image encoder captures semantic and mid-level traces well. It is not built to read the compression history (how many re-encodes, at which quantization), which the hop head needs and which drives FiLM.
+
+**Component.** A fixed 8x8 block DCT (orthonormal, no weights) on the luminance of the input crop.
+- For each of the 64 frequencies, a differentiable soft histogram of the coefficient values (e.g. 33 bins over [-16, 16]).
+- A 2-layer MLP turns the 64 x 33 histogram into a few tokens (planned: 2 tokens of width 768).
+- The tokens join the CLIP features at the hop head and the FiLM generator. Re-quantization leaves periodic combs and gaps in these histograms (the classic double-JPEG cue), so the hop estimate gets grounded in compression physics.
+- Training crops are aligned to the 8x8 JPEG grid of the stored image (offsets in multiples of 8). The usual random crop shifts the grid, which mixes blocks and blurs the cue at no gain.
+
+**Cost.** About 0.2M parameters, under 0.5% of the trainable and frozen model together. The DCT and the histogram are a fixed convolution and binning, negligible next to ViT-B/16.
+
+**Planned ablations.** Without CTT; with random (non-aligned) crops; CTT feeding the hop head only vs the hop head and FiLM.
+
+**Related work.** DCT-histogram features for double-JPEG detection are established. One example: Barni, Bondi, Bonettini et al., "Aligned and non-aligned double JPEG detection using convolutional neural networks", Journal of Visual Communication and Image Representation, 2017. Our use as tokens conditioning a CLIP detector across multi-hop chains is, to our knowledge, new; a literature check is pending before the paper claims it.
+
+## D19 (2026-12-30): How the published detectors are evaluated
+
+- UnivFD (CLIP ViT-L/14 + linear, CVPR 2023), NPR (CVPR 2024) and the TrueFake authors' R50-E2P (IJCNN 2025) are run with their released weights and their own test-time preprocessing (chainguard/models/baselines.py).
+- NPR and R50-E2P see the native resolution, centre-cropped to at most 1024 px per side for memory.
+- Two thresholds are used:
+  - native: logit 0;
+  - clean: set so that 5% of the calibration-split real originals are flagged.
+  The test images never set a threshold.
+- R50-E2P was trained on TrueFake FORLAB and SDXL, which are also ForwardChain sources. Its results are also reported without those sources ("unseen" subset).
+- NPR's repository has no licence file. It is used for evaluation only and not redistributed.
