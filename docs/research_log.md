@@ -588,3 +588,20 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - On screenshot-heavy chains the ranking (AUC) holds, but scores shift downward with depth, so a single clean threshold loses fakes. A threshold or score correction conditioned on the predicted hop or screenshot state is the natural follow-up; the hop head already predicts both.
   - The three training generators (SD1.5, SD2, SDXL) and FORLAB reals are among the test sources. The headline must therefore be split into unseen generators (FLUX.1, SD3) and non-TrueFake reals (RRDataset, own camera): scripts/analyze_subsets.py.
 - Results on Drive: results/main/chainguard_truefake_beta0.5_s0/ (scores.csv, per_hop.csv, half_life.csv, thresholds.json, figures, train_metrics.jsonl).
+
+## 2026-12-30: Held-out-generator check of the first ChainGuard run (scripts/analyze_subsets.py)
+- Test sources (199 images):
+  - fakes: SD1.5 27, SD2 23, SDXL 17, FLUX.1 16, SD3 17;
+  - reals: FORLAB 32, RRDataset 35, own camera 32.
+- Subset unseen_gen: only FLUX.1 and SD3 fakes (no detector trained on them) vs all reals. ChainGuard AUC:
+  - real chains, hops 0-5: 0.987-1.000;
+  - simulated to hop 10: wa_resend ≥ 0.985, screenshot ≥ 0.980, mixed ≥ 0.965, random ≥ 0.956.
+  - Comparison, same subset: R50-E2P 0.61-0.76 after hop 1; NPR 0.38-0.68 after hop 1; UnivFD 0.23-0.71.
+- Subset strict: FLUX.1/SD3 fakes vs RRDataset and own-camera reals only (nothing from any training partition). ChainGuard AUC is still ≥ 0.98 on real chains and ≥ 0.94 on simulated chains to hop 10.
+- The advantage is therefore not explained by seeing the test generators in training.
+- False alarms of ChainGuard by real source (originals plus real chains, clean threshold):
+  - own camera 0.000 (302 copies), FORLAB 0.007 (296), RRDataset reals 0.185 (336).
+  - All 6 flagged originals are RRDataset reals.
+  - The FPR is thus a domain effect of the RRDataset real images, not of sharing. To inspect: their content, size and earlier compression.
+- The TPR drop on screenshot-heavy chains remains (unseen_gen, simulated screenshot: 0.94 → 0.12 at hop 10), while AUC stays at 0.98. It is a calibration shift, not a loss of ranking.
+- Output: results/main/chainguard_truefake_beta0.5_s0/per_hop_subsets.csv.
