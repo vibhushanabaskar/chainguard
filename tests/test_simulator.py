@@ -26,8 +26,9 @@ def cfg():
 
 def test_platform_profiles_load():
     c = cfg()
-    assert set(c.platforms) == {"whatsapp", "instagram", "telegram"}
-    assert all(p.source in {"placeholder", "measured"} for p in c.platforms.values())
+    assert set(c.platforms) == {"whatsapp", "whatsapp_android", "instagram", "telegram", "ios_export"}
+    assert all(p.source in {"placeholder", "measured", "partly_measured"} for p in c.platforms.values())
+    assert c.platforms["whatsapp"].max_side == 1280 and c.platforms["instagram"].max_width == 1080
 
 
 def test_platform_resize_and_quality(tmp_path, monkeypatch):
@@ -105,6 +106,7 @@ def test_sampled_ops_distribution():
     ks = [len(s) for s in seqs]
     assert min(ks) == 0 and max(ks) == c.max_hops
     assert all(s[0] in c.platforms for s in seqs if s)
+    assert not any(op == "ios_export" for s in seqs for op in s)   # add-on only, never a hop on its own
     later = [op for s in seqs for op in s[1:]]
     frac = {k: np.mean([(op in c.platforms) if k == "platform" else op == k for op in later]) for k in c.op_probs}
     for k, p in c.op_probs.items():
@@ -114,3 +116,22 @@ def test_sampled_ops_distribution():
 def test_sample_chain_runs():
     hops = sample_chain(img((1200, 900)), cfg(), np.random.default_rng(5), k=10)
     assert len(hops) == 11 and all(h.image.mode == "RGB" for h in hops)
+
+
+def test_width_limit():
+    prof = PlatformProfile("ig", max_side=None, max_width=1080, quality=80, subsampling="4:4:4")
+    out, _ = platform_reencode(img((1280, 960)), prof, np.random.default_rng(0))
+    assert out.size == (1080, 810)
+    out, _ = platform_reencode(img((900, 1280)), prof, np.random.default_rng(0))
+    assert out.size == (900, 1280)                       # narrower than the limit: unchanged
+
+
+def test_ios_addon_inside_one_hop():
+    c = cfg()
+    hops = apply_chain(img((1600, 1200)), ["whatsapp+ios_export", "telegram"], c, np.random.default_rng(0))
+    assert [h.k for h in hops] == [0, 1, 2]
+    assert hops[1].meta["op"] == "whatsapp+ios_export" and [m["platform"] for m in hops[1].meta["parts"]] == ["whatsapp", "ios_export"]
+    c.ios_save_prob = 1.0
+    seqs = [sample_ops(c, np.random.default_rng(i), k=4) for i in range(50)]
+    plat = [op for s in seqs for op in s if op not in ("screenshot", "crop")]
+    assert plat and all(op.endswith("+ios_export") for op in plat)

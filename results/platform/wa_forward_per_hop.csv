@@ -1,0 +1,5 @@
+hop,op,n,format,max_side_median,max_side_max,quality_median,quality_min,quality_max,table_err_median,subsampling,scale_vs_prev_median,identical_to_prev,exif_kept,bytes_median
+0,original,60,"HEIF:5,JPEG:24,PNG:30,MPO:1",1024.0,6000,95.0,75.0,97.0,0.0,"4:4:4:4,4:2:0:19,4:2:2:1",1.0,0.0,0.3,1238449.0
+1,whatsapp,60,JPEG:60,1024.0,1280,75.0,75.0,75.0,0.0,4:2:0:60,1.0,0.0,0.0,117119.0
+2,whatsapp,60,JPEG:60,1024.0,1280,93.0,93.0,93.0,1.109375,4:2:0:60,1.0,0.0,1.0,155941.0
+3,whatsapp,60,JPEG:60,1024.0,1280,75.0,75.0,75.0,0.0,4:2:0:60,1.0,0.0,0.0,117119.0

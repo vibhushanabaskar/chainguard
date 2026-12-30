@@ -26,6 +26,11 @@ class Hop:
 
 
 def _do(op: str, img: Image.Image, cfg: SimulatorConfig, rng: np.random.Generator) -> tuple[Image.Image, dict]:
+    if "+" in op:  # e.g. "whatsapp+ios_export": one hop = send on the platform, then the receiving iPhone re-saves it
+        metas = []
+        for part in op.split("+"):
+            img, m = _do(part, img, cfg, rng); metas.append(m)
+        return img, {**metas[0], "op": op, "parts": metas}
     if op in cfg.platforms:
         return platform_reencode(img, cfg.platforms[op], rng)
     if op == "screenshot":
@@ -42,7 +47,7 @@ def apply_chain(img: Image.Image, ops: list[str], cfg: SimulatorConfig, rng: np.
     shot = False
     for k, op in enumerate(ops, start=1):
         img, meta = _do(op, img, cfg, rng)
-        shot = shot or op == "screenshot"
+        shot = shot or "screenshot" in op.split("+")
         hops.append(Hop(img, k, shot, meta))
     return hops
 
@@ -55,11 +60,17 @@ def sample_ops(cfg: SimulatorConfig, rng: np.random.Generator, k: int | None = N
         k = int(rng.integers(0, cfg.max_hops + 1))
     kinds, probs = zip(*cfg.op_probs.items())
     probs = np.asarray(probs, dtype=float) / sum(probs)
-    platforms = list(cfg.platforms)
+    platforms = [p for p in cfg.platforms if p not in cfg.addon_profiles]
     ops = []
     for i in range(k):
         kind = "platform" if i == 0 else kinds[int(rng.choice(len(kinds), p=probs))]
-        ops.append(platforms[int(rng.integers(0, len(platforms)))] if kind == "platform" else kind)
+        if kind == "platform":
+            op = platforms[int(rng.integers(0, len(platforms)))]
+            if cfg.ios_save_prob and "ios_export" in cfg.platforms and rng.random() < cfg.ios_save_prob:
+                op += "+ios_export"
+            ops.append(op)
+        else:
+            ops.append(kind)
     return ops
 
 

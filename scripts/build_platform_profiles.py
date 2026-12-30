@@ -1,0 +1,180 @@
+"""Build the simulator's platform profiles from the ForwardChain measurements (calibration step).
+
+Usage:
+  python scripts/build_platform_profiles.py [--meas results/platform] [--out configs/platforms]
+Inputs (written by scripts/measure_platform.py via notebook 04, copied from Drive):
+  <chain>_per_image.csv, <chain>_tables.json for wa_resend, mixed, wa_forward, screenshot;
+  optional <meas>/ig_test/*.jpg: Instagram DM copies received on the Android phone (measured directly).
+Outputs: one YAML per profile (whatsapp, whatsapp_android, telegram, instagram, ios_export) with the values
+and where each came from.
+
+Rules used (see docs/decisions.md D15):
+- Phones: A = iPhone 12 Pro Max, B = vivo (Android); which phone received each hop is listed in RECEIVED_ON.
+- Android stores received files byte for byte, so encoder settings (tables, quality, subsampling) are read only
+  from hops RECEIVED ON THE VIVO (odd hops). Copies received on the iPhone were re-encoded by iOS on save/export
+  (q93, same table whatever the app): that re-encode becomes its own profile, ios_export.
+- Resize limits are read from images that were actually shrunk (input larger than output); iOS does not resize,
+  so sizes are valid on both phones.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from chainguard.simulator.measure import estimate_quality, measure  # noqa: E402
+
+CHAINS = ["wa_resend", "mixed", "wa_forward", "screenshot"]
+# Phone that RECEIVED (or, for a screenshot hop, took) each hop's copy, as the chains were run (A = iPhone, B = vivo).
+# Screenshot hops stay on the same phone, so the chains do not simply alternate by hop parity.
+RECEIVED_ON = {
+    "wa_resend":  {1: "vivo", 2: "iphone", 3: "vivo", 4: "iphone", 5: "vivo"},
+    "mixed":      {1: "vivo", 2: "iphone", 3: "vivo", 4: "iphone", 5: "vivo"},
+    "wa_forward": {1: "vivo", 2: "iphone", 3: "vivo"},
+    "screenshot": {1: "vivo", 2: "vivo", 3: "iphone", 4: "iphone", 5: "vivo"},
+}
+OTHER = {"vivo": "iphone", "iphone": "vivo"}
+
+
+def load(meas: Path) -> tuple[pd.DataFrame, dict]:
+    d = pd.concat([pd.read_csv(meas / f"{c}_per_image.csv") for c in CHAINS if (meas / f"{c}_per_image.csv").exists()])
+    d = d.sort_values(["chain", "image_id", "hop"]).reset_index(drop=True)
+    g = d.groupby(["chain", "image_id"])
+    d["prev_w"], d["prev_h"] = g["width"].shift(), g["height"].shift()
+    d["prev_max"] = d[["prev_w", "prev_h"]].max(axis=1)
+    d = d[d["hop"] > 0].copy()
+    d["received_on"] = [RECEIVED_ON[c][int(h)] for c, h in zip(d["chain"], d["hop"])]
+    d["sender"] = [r if op == "screenshot" else OTHER[r] for r, op in zip(d["received_on"], d["op"])]
+    tables = {c: json.loads((meas / f"{c}_tables.json").read_text()) for c in CHAINS if (meas / f"{c}_tables.json").exists()}
+    return d, tables
+
+
+def common_table(tables: dict, hops: list[tuple[str, int]]) -> tuple[list, list, int, int]:
+    """Most common (luma, chroma) table over the given (chain, hop) pairs; returns tables, its count, total."""
+    cnt, total = Counter(), 0
+    for c, h in hops:
+        for t in tables.get(c, {}).get(str(h), []):
+            cnt[json.dumps([t["luma"], t["chroma"]])] += t["count"]; total += t["count"]
+    key, n = cnt.most_common(1)[0]
+    luma, chroma = json.loads(key)
+    return luma, chroma, n, total
+
+
+def size_limit(rows: pd.DataFrame, col: str) -> tuple[int | None, int]:
+    """Limit = the output value of images that were shrunk (input bigger than output on that side)."""
+    shrunk = rows[(rows["prev_max"] > rows["max_side"]) | (rows["prev_w"] > rows["width"])]
+    if shrunk.empty:
+        return None, 0
+    return int(shrunk[col].max()), len(shrunk)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--meas", default="results/platform")
+    ap.add_argument("--out", default="configs/platforms")
+    a = ap.parse_args()
+    meas, out = Path(a.meas), Path(a.out)
+    d, tables = load(meas)
+    profiles = {}
+
+    def hops_of(op, received_on=None, sender=None):
+        r = d[d["op"] == op]
+        if received_on: r = r[r["received_on"] == received_on]
+        if sender: r = r[r["sender"] == sender]
+        return r
+
+    # WhatsApp sent from the iPhone (received byte-exact on the vivo).
+    wa = hops_of("whatsapp", received_on="vivo")
+    luma, chroma, n, tot = common_table(tables, sorted(set(zip(wa["chain"], wa["hop"]))))
+    q, err = estimate_quality(luma)
+    other = sorted({(c, int(h)) for c, h in zip(wa["chain"], wa["hop"])
+                    if tables[c][str(h)][0]["luma"] != luma})
+    lim, n_shrunk = size_limit(wa, "max_side")
+    profiles["whatsapp"] = dict(
+        name="whatsapp", max_side=lim, quality=None, quality_jitter=0, subsampling="4:2:0", qtables=[luma, chroma],
+        source="measured",
+        notes=(f"WhatsApp Standard quality, sent from iPhone 12 Pro Max, received on vivo (byte-exact). Table = IJG q{q} "
+               f"(fit error {err:.2f}), used by {n}/{tot} vivo-received WhatsApp copies; other table seen in {other} "
+               f"(wa_resend hop 3, probably HD sending, excluded). Longest side {lim} px from {n_shrunk} shrunk images. "
+               f"4:2:0 in all copies; metadata stripped."))
+
+    # WhatsApp sent from the vivo: only its size rule is measurable (copies received on the iPhone were re-encoded by iOS).
+    wa_and = hops_of("whatsapp", sender="vivo")
+    lim_a, n_a = size_limit(wa_and, "max_side")
+    profiles["whatsapp_android"] = dict(
+        profiles["whatsapp"], name="whatsapp_android", max_side=lim_a or profiles["whatsapp"]["max_side"],
+        source="partly_measured",
+        notes=(f"WhatsApp Standard sent from the vivo (Android). Longest side {lim_a} px measured from {n_a} shrunk images "
+               "(tall screenshots); smaller images never exceeded 1280 px so the limit for them is not tested. "
+               "Encoder tables could not be read (received on the iPhone, which re-encodes) and are assumed equal to the "
+               "iPhone-sent WhatsApp tables."))
+
+    # Telegram (sent from the iPhone, received on the vivo).
+    tg = hops_of("telegram", received_on="vivo")
+    luma, chroma, n, tot = common_table(tables, sorted(set(zip(tg["chain"], tg["hop"]))))
+    q, err = estimate_quality(luma)
+    lim_t, n_t = size_limit(tg, "max_side")
+    profiles["telegram"] = dict(
+        name="telegram", max_side=lim_t or 1280, quality=None, quality_jitter=0, subsampling="4:2:0",
+        qtables=[luma, chroma], source="measured" if lim_t else "partly_measured",
+        notes=(f"Telegram 'send as photo', iPhone to vivo. Table = IJG q{q} (fit error {err:.2f}), {n}/{tot} copies. "
+               + (f"Longest side {lim_t} px from {n_t} shrunk images." if lim_t else
+                  "No input was larger than 1280 px, so the size limit is not tested; 1280 px is assumed.")))
+
+    # Instagram DM: width limit from the mixed chain (sizes are kept by the iOS re-encode); encoder from ig_test if present.
+    ig = hops_of("instagram")
+    lim_w, n_w = size_limit(ig, "width")
+    sub_seen = ig["subsampling"].value_counts().to_dict()
+    igdir = meas / "ig_test"
+    files = sorted(p for p in igdir.glob("*") if p.suffix.lower() in {".jpg", ".jpeg"}) if igdir.exists() else []
+    if files:
+        ms = [measure(p) for p in files]
+        tab = Counter(json.dumps([m.luma_table, m.chroma_table]) for m in ms).most_common(1)[0]
+        luma, chroma = json.loads(tab[0])
+        q, err = estimate_quality(luma)
+        subs = Counter(m.subsampling for m in ms)
+        widths = sorted({m.width for m in ms})
+        profiles["instagram"] = dict(
+            name="instagram", max_side=None, max_width=lim_w, quality=None, quality_jitter=0,
+            subsampling=subs.most_common(1)[0][0], qtables=[luma, chroma], source="measured",
+            notes=(f"Instagram DM photo, iPhone to vivo ({len(ms)} files, results/platform/ig_test). Table = IJG q{q} "
+                   f"(fit error {err:.2f}), {tab[1]}/{len(ms)} files; subsampling {dict(subs)}; widths seen {widths[:8]}. "
+                   f"Width limit {lim_w} px from {n_w} shrunk images in the mixed chain."))
+    else:
+        profiles["instagram"] = dict(
+            name="instagram", max_side=None, max_width=lim_w, quality=80, quality_jitter=0, subsampling="4:4:4",
+            qtables=None, source="partly_measured",
+            notes=(f"Instagram DM photo. Width limit {lim_w} px from {n_w} shrunk images and subsampling {sub_seen} "
+                   "measured in the mixed chain (received on the iPhone; iOS keeps size and subsampling). Quality 80 is "
+                   "a PLACEHOLDER until the ig_test copies (received on Android) are measured."))
+
+    # iOS save/export re-encode (every copy received on the iPhone, whatever the app).
+    ios = d[(d["received_on"] == "iphone") & (d["format"] == "JPEG") & (d["op"] != "screenshot")]
+    luma, chroma, n, tot = common_table(tables, sorted(set(zip(ios["chain"], ios["hop"]))))
+    q, err = estimate_quality(luma)
+    profiles["ios_export"] = dict(
+        name="ios_export", max_side=None, quality=None, quality_jitter=0, subsampling="4:2:0", qtables=[luma, chroma],
+        strip_metadata=False, source="measured",
+        notes=(f"Re-encode by iOS (iPhone 12 Pro Max) when a received image is saved to Photos / shared out: "
+               f"closest IJG q{q} (fit error {err:.2f}, not an IJG table), {n}/{tot} iPhone-received copies, EXIF added, "
+               "no resize. Incoming chroma subsampling is kept (4:4:4 after Instagram); the simulator uses 4:2:0. "
+               "Used as an add-on inside a hop ('<platform>+ios_export'), never as a hop on its own."))
+
+    out.mkdir(parents=True, exist_ok=True)
+    for name, p in profiles.items():
+        p.setdefault("max_width", None); p.setdefault("resample", "bilinear"); p.setdefault("strip_metadata", True)
+        (out / f"{name}.yaml").write_text(
+            "# Generated by scripts/build_platform_profiles.py from ForwardChain measurements. Do not edit by hand.\n"
+            + yaml.safe_dump(p, sort_keys=False, width=200), encoding="utf-8")
+        print(f"{name:17s} source={p['source']:16s} max_side={p['max_side']} max_width={p['max_width']} "
+              f"sub={p['subsampling']} | {p['notes'][:110]}...")
+
+
+if __name__ == "__main__":
+    main()

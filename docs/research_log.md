@@ -343,3 +343,14 @@ Counts table in `docs/data.md`. Feeds: Datasets (training source + real single-s
 - Consequences:
   1. The simulator's platform profiles are calibrated only from hops received on the vivo.
   2. Hops received on the iPhone include one extra light iOS re-encode (q93; the chroma subsampling of the incoming file is kept, e.g. 4:4:4 from Instagram). If it happens when saving to Photos, it is part of real sharing (a user who saves and re-sends from an iPhone gets it too), and it is modelled as its own "iOS gallery save" op. If it happens only on export, it affects only the stored copies, not the chain. Either way it is reported, and per-hop results are also shown for vivo-received hops only as a check.
+
+## 2026-12-30: Simulator calibrated from the measurements (D15)
+- Copied results/platform from Drive into the repo (12 small CSV/JSON files).
+- scripts/build_platform_profiles.py generates configs/platforms/{whatsapp, whatsapp_android, telegram, instagram, ios_export}.yaml. Each file records its values and their provenance (see D15).
+- Simulator changes:
+  - a width limit (max_width; Instagram limits width to 1080 px);
+  - composite ops inside one hop ("whatsapp+ios_export");
+  - SimulatorConfig.ios_save_prob, with add-on profiles never sampled as hops of their own;
+  - MEASURED_DEVICES (vivo 1080x2408 JPEG q100, iPhone 1284x2778 PNG).
+- Tests: 33 pass, including new ones for the width limit, the iOS add-on and the sampler.
+- Pending: Instagram encoder (ig_test), then notebook 05 (simulated vs real chains, per-hop drift).

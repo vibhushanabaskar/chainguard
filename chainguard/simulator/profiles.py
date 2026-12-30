@@ -18,14 +18,15 @@ SUBSAMPLING = {"4:4:4": 0, "4:2:2": 1, "4:2:0": 2}
 @dataclass
 class PlatformProfile:
     name: str
-    max_side: int                      # longest side after the platform's resize (no upscaling)
+    max_side: int | None               # longest side after the platform's resize (no upscaling); None = no limit
     quality: int | None = 75           # IJG quality; ignored if qtables is given
     quality_jitter: int = 0            # +- range sampled per hop (measured spread across images)
     subsampling: str = "4:2:0"
     qtables: list[list[int]] | None = None   # measured luma/chroma tables (natural order), overrides quality
     resample: str = "bilinear"
     strip_metadata: bool = True
-    source: str = "placeholder"        # placeholder | measured
+    max_width: int | None = None       # width limit (Instagram DMs limit the width, not the longest side)
+    source: str = "placeholder"        # placeholder | measured | partly_measured
     notes: str = ""
 
     @classmethod
@@ -55,11 +56,22 @@ class SimulatorConfig:
     op_probs: dict[str, float] = field(default_factory=lambda: {"platform": 0.7, "screenshot": 0.2, "crop": 0.1})
     crop_frac: tuple[float, float] = (0.8, 0.98)   # light crop keeps 80-98% of each side
     max_hops: int = 10
+    # Chance that the receiver is an iPhone whose save/export re-encodes the image (profile `ios_export`),
+    # applied inside the same hop as "<platform>+ios_export". 0 disables it.
+    ios_save_prob: float = 0.0
+    addon_profiles: tuple[str, ...] = ("ios_export",)   # profiles that are never a hop on their own
 
 
 def load_platforms(folder: str | Path) -> dict[str, PlatformProfile]:
     return {p.stem: PlatformProfile.from_yaml(p) for p in sorted(Path(folder).glob("*.yaml"))}
 
+
+# Measured from our ForwardChain screenshot hops (2026-12-29/30): vivo saves JPEG q100 at 1080x2408,
+# iPhone 12 Pro Max saves PNG at 1284x2778. Bar heights are typical values for these phones' full-screen viewers.
+MEASURED_DEVICES = [
+    DeviceProfile("vivo_1080x2408", 1080, 2408, status_bar=0, nav_bar=0, fmt="JPEG", jpeg_quality=100),
+    DeviceProfile("iphone12promax_1284x2778", 1284, 2778, status_bar=0, nav_bar=0, fmt="PNG"),
+]
 
 DEFAULT_DEVICES = [
     # Typical screen sizes; the viewer shows the image fitted to the screen on a black background.

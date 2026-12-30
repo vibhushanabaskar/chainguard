@@ -27,7 +27,11 @@ def platform_reencode(img: Image.Image, prof: PlatformProfile, rng: np.random.Ge
     """Resize to the platform's max side (never upscale), then JPEG-encode with its settings, metadata stripped."""
     img = img.convert("RGB")
     w, h = img.size
-    scale = min(1.0, prof.max_side / max(w, h))
+    scale = 1.0
+    if prof.max_side:
+        scale = min(scale, prof.max_side / max(w, h))
+    if prof.max_width:
+        scale = min(scale, prof.max_width / w)
     if scale < 1.0:
         img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))), RESAMPLE[prof.resample])
     kwargs = {"subsampling": SUBSAMPLING[prof.subsampling], "optimize": False}
