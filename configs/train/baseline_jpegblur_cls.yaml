@@ -1,0 +1,12 @@
+# Baseline: same backbone (LoRA-CLIP), data, budget and test as ChainGuard; classification loss only;
+# training copies from independent JPEG + blur augmentation (no chains).
+inherit: base.yaml
+run_id: jpegblurcls_truefake_full_s{seed}
+traj:
+  mode: jpegblur
+model:
+  use_hop_head: false
+  use_film: false
+  use_ctt: false
+loss:
+  beta: 0.0

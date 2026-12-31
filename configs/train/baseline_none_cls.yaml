@@ -1,0 +1,12 @@
+# Baseline: same backbone (LoRA-CLIP), data, budget and test as ChainGuard; classification loss only;
+# training copies from no sharing augmentation: format equalisation only (D20).
+inherit: base.yaml
+run_id: nonecls_truefake_full_s{seed}
+traj:
+  mode: none
+model:
+  use_hop_head: false
+  use_film: false
+  use_ctt: false
+loss:
+  beta: 0.0

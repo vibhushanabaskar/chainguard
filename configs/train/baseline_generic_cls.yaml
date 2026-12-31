@@ -1,0 +1,12 @@
+# Baseline: same backbone (LoRA-CLIP), data, budget and test as ChainGuard; classification loss only;
+# training copies from generic chains (1-5 random distortions per hop, NTIRE-style), not calibrated to any platform.
+inherit: base.yaml
+run_id: genericcls_truefake_full_s{seed}
+traj:
+  mode: generic
+model:
+  use_hop_head: false
+  use_film: false
+  use_ctt: false
+loss:
+  beta: 0.0

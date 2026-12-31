@@ -664,3 +664,21 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - What gives the large gain over the published detectors is still to be separated: the calibrated trajectories alone (calibcls, next session) against the added components.
   - ForwardChain may be too easy to separate the variants by AUC (≥ 0.97 for all). External tests are needed: TrueFake social-media shared sets, RRDataset transfer, and the strict held-out subset.
 - Local copies of the notebook runs were renamed to 09_seeds_ablations_session1/2.ipynb (not in git).
+
+## 2026-12-31: Notebook 09, session 3 (A100 40 GB): calibcls (baseline 8) and ChainGuard seed 2. Queue complete
+- calibcls s0: LoRA-CLIP with classification loss only, on the same calibrated trajectories. 0.49M trainable parameters (ChainGuard 1.56M). Clean threshold 4.721.
+  - AUC 0.994-1.000 on real chains; simulated to hop 10: wa_resend ≥ 0.993, mixed ≥ 0.984, screenshot ≥ 0.975, random ≥ 0.972. The same as ChainGuard.
+  - Fixed-threshold TPR shows no collapse: real screenshot hop 5 at 0.87; simulated screenshot hop 10 at 0.93; random 0.85.
+  - FPR 0.03-0.12, flat over hops.
+- chainguard s2 (clean threshold 3.101):
+  - AUC 0.986-1.000 on real chains and ≥ 0.972 simulated.
+  - Fixed-threshold TPR drift as in s0 and s1: simulated screenshot hop 10 at 0.07, real screenshot hop 5 at 0.65.
+  - HCT recovers it: simulated screenshot hop 10 at 0.56, random hop 10 at 0.43 → 0.79.
+- Combined reading over all 7 runs (ForwardChain test):
+  - Ranking (AUC): every variant is ≥ 0.97 at every hop to 10, within about 0.01 of each other, including calibcls. On this test, the gain over the published detectors comes from training on calibrated sharing trajectories. CTT, the hop head/FiLM and the consistency loss add no AUC.
+  - Score drift on screenshot chains: present in all three ChainGuard seeds and in noctt (all with the hop head plus consistency); weaker in nohop; absent in beta0 and calibcls. The consistency loss (beta = 0.5) together with the hop head is the likely cause.
+  - The hop head brings its own output: hop count within about 1.3 hops (validation MAE) and screenshot state at about 94% (validation), which a plain classifier cannot give. With HCT it also repairs its own drift.
+- Open question, to be answered next: does *calibration* matter, or would any sharing augmentation do? Notebook 10 trains the same classification-only model with generic chains, with JPEG+blur, and with no sharing augmentation.
+  - New configs configs/train/baseline_{generic,jpegblur,none}_cls.yaml.
+  - Each was smoke-trained on the laptop (tiny backbone, 5 steps).
+- External tests (TrueFake social-media shared sets, RRDataset transfer) come after notebook 10, with all runs.
