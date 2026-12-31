@@ -636,3 +636,31 @@ screenshot   1.27 vs 1.62 dB    2.74 vs 1.24 dB        0.076 vs 0.088
   - scripts/hop_threshold.py (HCT, D24) writes per_hop_hct.csv and hct_cells.json; tests/test_hop_threshold.py;
   - notebook 09 now re-tests finished runs with calibration chains and applies HCT after every test.
 - 66 tests pass.
+
+## 2026-12-31: Notebook 09, session 2 (L4): re-tests with calibration chains, beta0, nohop
+- Calibration chains: 2,396 scores from the 49 calibration real photos (originals, their real chains, 4 simulated routes to hop 10), about 2 min per model.
+- Hop-conditioned threshold (HCT, D24). Means over hops 1-10 and all real and simulated chains, fixed clean threshold → HCT:
+
+| run | balanced acc. | TPR | FPR | balanced acc., screenshot chains |
+|---|---|---|---|---|
+| chainguard s0 | 0.899 → 0.916 | 0.848 → 0.859 | 0.050 → 0.027 | 0.817 → 0.877 |
+| chainguard s1 | 0.823 → 0.917 | 0.651 → 0.846 | 0.005 → 0.011 | 0.651 → 0.872 |
+| noctt s0 | 0.870 → 0.927 | 0.778 → 0.880 | 0.038 → 0.026 | 0.743 → 0.889 |
+| beta0 s0 | 0.944 → 0.909 | 0.943 → 0.850 | 0.055 → 0.033 | 0.947 → 0.888 |
+
+- HCT reading:
+  - For the three runs with strong score drift, HCT raises balanced accuracy, mostly on screenshot chains (s0 simulated screenshot hop 10: TPR 0.17 → 0.65), and evens out the seeds (s0 and s1 both about 0.917).
+  - The test FPR under HCT (1-3%) is below the 5% target: the cells, fitted on 49 photos, are conservative. This costs some TPR on WhatsApp/mixed chains.
+  - For beta0, which has little drift, HCT lowers balanced accuracy. It only pays off where drift exists.
+- beta0 s0 (clean threshold 3.964):
+  - AUC 0.992-1.000 on real chains and ≥ 0.975 simulated to hop 10, the same as ChainGuard.
+  - Fixed-threshold TPR stays high on screenshot chains: real screenshot hop 5 at 0.913 (s0 0.652, s1 0.174); simulated screenshot hop 10 at 0.89 (s0 0.17, s1 0.00).
+- nohop s0 (clean threshold 3.040):
+  - AUC 0.986-1.000 on real chains and ≥ 0.969 simulated.
+  - Fixed-threshold TPR on simulated screenshot hop 10 is 0.59.
+- Reading so far (single-seed ablations, so it must be checked against the seed spread):
+  - The AUC of every variant is within about 0.01 of ChainGuard at every hop: CTT, hop head/FiLM and the consistency loss do not change the ranking on ForwardChain.
+  - The threshold-dependent behaviour differs strongly, and even between seeds of the same model (s0 vs s1). The score drift on screenshot chains is largest with the consistency loss on; the beta0 run hardly drifts.
+  - What gives the large gain over the published detectors is still to be separated: the calibrated trajectories alone (calibcls, next session) against the added components.
+  - ForwardChain may be too easy to separate the variants by AUC (≥ 0.97 for all). External tests are needed: TrueFake social-media shared sets, RRDataset transfer, and the strict held-out subset.
+- Local copies of the notebook runs were renamed to 09_seeds_ablations_session1/2.ipynb (not in git).
